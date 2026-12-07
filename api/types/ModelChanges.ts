@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * Field-level diff for an audited change: a summary, the list of changed field names, a count, and per-field before/after detail.
+ * Field-level diff for an audited change: a summary, the list of changed field names, a count, and per-field before/after detail. Limited to, and named like, the fields in the entry's `previousContent`; sensitive payload values are redacted as in `previousContent`.
  */
 export interface ModelChanges {
     /** Human-readable summary of the change, e.g. "Changed: firstName, email". */

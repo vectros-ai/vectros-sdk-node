@@ -10,7 +10,7 @@ export interface ModelDataVersionResponse {
     id?: string | undefined;
     /** The kind of change this entry records: CREATE for the initial creation, UPDATE for a mutation, DELETE for a deletion. */
     changeType?: ModelDataVersionResponse.ChangeType | undefined;
-    /** A JSON-encoded snapshot of the item's full state immediately before this change. Deserialize it to inspect the previous payload, ownership, and other fields. Present on UPDATE and DELETE entries; null on CREATE. */
+    /** A JSON-encoded copy of the item as it was immediately before this change: the fields a read of the item returns, under the same names, plus, for a record, document, entity, folder or schema, its ownership (`userId` and `scopes`). Sensitive payload values are `[redacted]`: they are redacted when the entry is written, and stay redacted for every credential. An entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has its sensitive values masked when served, judged against the type's current schema, unless your credential may reveal them. Present on UPDATE and DELETE entries; null on CREATE. */
     previousContent?: string | undefined;
     /** The item's version number immediately before this change. Null on CREATE. */
     previousVersion?: number | undefined;

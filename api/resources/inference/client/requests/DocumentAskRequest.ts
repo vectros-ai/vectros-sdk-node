@@ -17,7 +17,7 @@ export interface DocumentAskRequest {
     model?: string;
     /** Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192. */
     maxTokens?: number;
-    /** Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default. */
+    /** Sampling temperature. Defaults to 0.2. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default. */
     temperature?: number;
     /** Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting. */
     allowGlobalRegion?: boolean;

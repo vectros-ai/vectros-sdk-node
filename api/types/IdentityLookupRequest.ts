@@ -8,7 +8,7 @@ export interface IdentityLookupRequest {
     type: string;
     /** Name of the lookup field declared on the schema. For a field marked sensitive, this body variant is required (the GET variant rejects looking up by a sensitive value). */
     field: string;
-    /** Exact value to match. Mutually exclusive with `from`/`to` and `prefix`. */
+    /** Exact value to match, case included. Mutually exclusive with `from`/`to` and `prefix`. */
     value?: string | undefined;
     /** Inclusive lower bound for a range lookup (requires `to`; supported only on range-enabled, non-sensitive fields). Mutually exclusive with `value` and `prefix`. */
     from?: string | undefined;

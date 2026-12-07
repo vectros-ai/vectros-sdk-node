@@ -26,11 +26,11 @@ export interface LookupRecordsRequest {
      * You may supply fewer values than the lookup declares, as long as they are a leading run of its fields; doing so returns the records grouped by the fields you left unspecified. Narrowing with `sortFrom`/`sortTo` then requires a value for every field, because the ordering is only continuous within one fully specified combination.
      */
     values?: string | string[];
-    /** Inclusive lower bound of a range lookup (requires `to`; non-sensitive fields only). Mutually exclusive with `value` and `prefix`. */
+    /** Inclusive lower bound of a range lookup (requires `to`; range-enabled, non-sensitive fields only). Mutually exclusive with `value` and `prefix`. */
     from?: string;
     /** Inclusive upper bound of a range lookup (requires `from`). */
     to?: string;
-    /** Prefix to match (string, non-sensitive fields only). Mutually exclusive with `value` and `from`/`to`. */
+    /** Prefix to match (range-enabled, non-sensitive string fields only). Mutually exclusive with `value` and `from`/`to`. */
     prefix?: string;
     /** Inclusive lower bound on the lookup field's sort key, narrowing a `value` match to records at or after this point. Use with `value`; combine with `sortTo` to bound both ends. Give the bound in the same form as the sorted field's own values — epoch milliseconds when the lookup sorts by `createdAt` or `lastUpdated`. Records with no value for the sorted field are never included in a bounded window. */
     sortFrom?: string;
@@ -42,6 +42,6 @@ export interface LookupRecordsRequest {
     limit?: number;
     /** Set to `true` to include each record's full payload, rehydrating any payloads stored externally (capped per page). Defaults to `false`, which returns only the indexed projection. */
     includePayload?: string;
-    /** Sort direction by the field's value: `asc` (ascending, the default) or `desc` (descending). */
+    /** Sort direction: by the field's value for a range or prefix lookup, by the lookup's sort key for an exact-match lookup (by record key on a `rangeEnabled` field). `asc` (the default) or `desc`. */
     order?: Vectros.LookupRecordsRequestOrder;
 }

@@ -5,24 +5,26 @@
  *     {}
  */
 export interface ExportRequest {
-    /** What to export. `tenant` (the default) exports all of your account's data across the requested contexts; `subject` exports a single end-subject's data (for example, to satisfy a one-person data-portability request). */
+    /** What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501. */
     scope?: ExportRequest.Scope;
-    /** The kind of subject to export: `user` for a person, or an ownership namespace such as `org` or `client` — including a custom namespace you have defined. Required only when `scope` is `subject`. */
+    /** The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`. */
     subjectType?: string;
     /** The platform id of the subject to export. Used only when `scope` is `subject`. Provide exactly one of `subjectId` or `externalId`. */
     subjectId?: string;
     /** Your own externalId for the subject, as an alternative to `subjectId` (only when `scope` is `subject`). Provide exactly one of `subjectId` or `externalId`. */
     externalId?: string;
-    /** The contexts to export. Omit or leave empty to export all of your contexts. Each listed context is exported and reported separately in the manifest. */
+    /** The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400. */
     contextScope?: string[];
     /** Serialization format of the export payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. The manifest carries a `formatVersion` so you can parse the payload in a forward-compatible way. */
     format?: ExportRequest.Format;
-    /** Whether to also include the audit and version-history trail of the exported data, not just the current live rows. Defaults to false (live data only). Set true to also export the retained version history. This governs only the audit data — the live records are always included. */
+    /** Whether to also include the audit and version-history trail of the exported data. Exporting version history is not supported: leave it unset or false. A request with `true` is refused with 400. The live rows are always included. */
     includeAuditHistory?: boolean;
+    /** Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields. */
+    revealSensitive?: boolean;
 }
 
 export namespace ExportRequest {
-    /** What to export. `tenant` (the default) exports all of your account's data across the requested contexts; `subject` exports a single end-subject's data (for example, to satisfy a one-person data-portability request). */
+    /** What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501. */
     export const Scope = {
         Tenant: "tenant",
         Subject: "subject",

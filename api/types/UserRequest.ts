@@ -4,9 +4,9 @@
  * Request body for creating or updating a user.
  */
 export interface UserRequest {
-    /** Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. */
+    /** Your own unique identifier for this user. Drives idempotent upsert: if a user with this `externalId` already exists, it is returned instead of creating a duplicate. Required when creating; on update, omit it to keep the current value. Matched exactly, case included: `Ab-1` and `ab-1` are different values, and nothing is trimmed, so lowercase a human-typed value such as an email address before using it here. */
     externalId?: string | undefined;
-    /** The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. */
+    /** The user's email address. Used for display and notifications only; it is not used for authentication to the Vectros API. Stored as you send it. Looking a user up by email (`GET /v1/users/exists-by-email`) and matching an invitation to a user ignore case. */
     email?: string | undefined;
     /** The user's lifecycle status. `ACTIVE` users can be used normally; `SUSPENDED` users are retained and cannot be issued new credentials, and any credentials they already hold stop working shortly after (already-issued scoped API keys stop authenticating within minutes; already-issued tokens run out their remaining lifetime and cannot be renewed). `PENDING` is a server-managed state for invitations awaiting acceptance and cannot be set on this endpoint: send only `ACTIVE` or `SUSPENDED`. The account owner's user can never be set to `SUSPENDED`. (A pending user becomes `ACTIVE` by sending status=ACTIVE together with `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true`.) */
     status?: UserRequest.Status | undefined;

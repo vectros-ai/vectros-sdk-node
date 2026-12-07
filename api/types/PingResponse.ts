@@ -23,6 +23,8 @@ export interface PingResponse {
     dataScope?: Vectros.DataScope | undefined;
     /** When the token expires, as seconds since the Unix epoch (mirrors the JWT `exp` claim). Present only when `principalType` is `token`. */
     tokenExpiresAt?: number | undefined;
+    /** The version of the API surface this server publishes, the same version number as the SDKs generated from it. The number moves when a release is cut, not with every change: until the SDK for a version is published, the surface under that number can still change. Compare it with your SDK's version: a server ahead of your SDK may offer operations and fields your SDK does not have yet. It is not the wire-contract version, which this response carries in its `Vectros-Version` header. Omitted when the server cannot tell. */
+    apiVersion?: string | undefined;
 }
 
 export namespace PingResponse {

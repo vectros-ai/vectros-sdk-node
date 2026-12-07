@@ -12,13 +12,13 @@ import type * as Vectros from "../../../../index.js";
  *     }
  */
 export interface ChatRequest {
-    /** The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither. */
+    /** The conversation history, in order. A message with role `system` is extracted and used as the system prompt; `user` and `assistant` messages are sent to the model as conversation turns. A conversation that ends with an `assistant` message is refused with a 400 for a model that does not accept a prefill (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`): end with a `user` message, or name `claude-haiku-4-5`. A conversation that, with `maxTokens`, cannot fit the model's context window is refused with a 400 and `errorCode` `CONTEXT_WINDOW_EXCEEDED` (the check is an estimate). A call routed through `providerAlias` is subject to neither. */
     messages: Vectros.ChatMessage[];
     /** Model alias to use, from the list returned by `GET /v1/models`. Defaults to `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. When `providerAlias` is set, this instead names the MODEL on that BYO provider's own id space (opaque to Vectros) — falls back to the provider config's own default model when omitted. */
     model?: string;
     /** Maximum number of tokens to generate. Defaults to 2048; the maximum is 8192. */
     maxTokens?: number;
-    /** Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (currently `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default. */
+    /** Sampling temperature, between 0.0 and 1.0. Higher values produce more varied output. Defaults to 0.7. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`), which then samples at its own default. */
     temperature?: number;
     /** Top-p (nucleus) sampling. Ignored when `temperature` is greater than 0, and for a model that does not accept sampling settings. */
     topP?: number;

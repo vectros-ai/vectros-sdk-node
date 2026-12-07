@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * Reserved shape; the operation answers 501. Job handle and result for an asynchronous data-export request. While the job runs this carries its status; once it completes it also carries a short-lived presigned download URL and a manifest describing the exported payload.
+ * Job handle and result for an asynchronous data-export request. While the job runs this carries its status; once it completes it also carries short-lived presigned download URLs (the manifest and every volume) and a summary of the manifest.
  */
 export interface ExportRequestResponse {
     /** Opaque identifier for the export job. Pass this to `GET /v1/admin/export/{id}` to poll for status and, once complete, the download URL. */
@@ -12,7 +12,7 @@ export interface ExportRequestResponse {
     status?: ExportRequestResponse.Status | undefined;
     /** Echoes the scope you requested: `tenant` for a full export of your account, or `subject` for a single end-subject's data. */
     scope?: ExportRequestResponse.Scope | undefined;
-    /** For a `subject`-scoped export, the kind of subject that was exported — `user`, or an ownership namespace such as `org` or `client` (echoed back). Null for a `tenant`-scoped export. */
+    /** For a `subject`-scoped export, the kind of subject that was exported — `user`, or an entity-backed namespace such as `org` or `client` (echoed back). Null for a `tenant`-scoped export. */
     subjectType?: string | undefined;
     /** For a `subject`-scoped export, the resolved platform id of the exported subject (echoed back). Null for a `tenant`-scoped export. */
     subjectId?: string | undefined;
@@ -20,13 +20,15 @@ export interface ExportRequestResponse {
     createdAt?: string | undefined;
     /** When the export finished, as an ISO-8601 UTC timestamp. Null until `status` is `completed`. */
     completedAt?: string | undefined;
-    /** Short-lived presigned URL for downloading the serialized export payload. Present once `status` is `completed`; null while the job is accepted or processing. Treat it as a secret — anyone with the URL can download the data until it expires. */
+    /** Short-lived presigned URL for the export's `manifest.json`, which lists every volume and every file in it with its size and SHA-256. Present once `status` is `completed` and while the export is kept (7 days); null otherwise. Treat it as a secret — anyone with the URL can download it until it expires. */
     downloadUrl?: string | undefined;
-    /** When the presigned download URL expires, as an ISO-8601 UTC timestamp. Poll the job again after this time to obtain a fresh URL. Null until `status` is `completed`. */
+    /** The latest time the download URLs can be used, as an ISO-8601 UTC timestamp; a URL can stop working before it. Poll the job again for fresh URLs. Null until `status` is `completed`. */
     expiresAt?: string | undefined;
-    /** Reason the export failed, suitable for display or programmatic handling. Present only when `status` is `failed`; null otherwise. */
+    /** Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. Null otherwise. */
     failureReason?: string | undefined;
     manifest?: Vectros.ExportManifest | undefined;
+    /** The export's volumes, each with its own short-lived download URL. Present once `status` is `completed` and while the export is kept (7 days). */
+    volumes?: Vectros.ExportVolume[] | undefined;
 }
 
 export namespace ExportRequestResponse {

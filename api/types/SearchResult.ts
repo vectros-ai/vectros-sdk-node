@@ -20,7 +20,7 @@ export interface SearchResult {
     contextText?: string | undefined;
     /** A short excerpt with the matched query terms highlighted. Suitable for display in a search results UI. */
     snippet?: string | undefined;
-    /** Indicates what kind of source item this result came from: `PartnerDocument` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
+    /** Indicates what kind of source item this result came from: `Document` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
     sourceType?: SearchResult.SourceType | undefined;
     /** The metadata you supplied for this item when you ingested it, such as its title, folder ID, and any custom fields you included. */
     metadata?: Record<string, unknown> | undefined;
@@ -31,9 +31,9 @@ export interface SearchResult {
 }
 
 export namespace SearchResult {
-    /** Indicates what kind of source item this result came from: `PartnerDocument` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
+    /** Indicates what kind of source item this result came from: `Document` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
     export const SourceType = {
-        PartnerDocument: "PartnerDocument",
+        Document: "Document",
         GenericRecord: "GenericRecord",
     } as const;
     export type SourceType = (typeof SourceType)[keyof typeof SourceType];

@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * A page of records matched by a structured-field lookup, as a `{data, nextCursor}` envelope. Records are returned in lookup order: ascending by field value for range and prefix lookups, and lookup-key order for exact-match lookups. `nextCursor` is an opaque cursor — pass it back as `startFrom` to fetch the next page, or null when no more pages remain.
+ * A page of records matched by a structured-field lookup, as a `{data, nextCursor}` envelope. Records are returned in lookup order: by field value for range and prefix lookups, and by lookup key for exact-match lookups, ascending unless `order=desc`. `nextCursor` is an opaque cursor — pass it back as `startFrom` to fetch the next page, or null when no more pages remain.
  */
 export interface RecordLookupPage {
     /** The items on this page, in the endpoint's natural order. Empty when there are no results. */

@@ -11,12 +11,12 @@ export interface LookupDef {
      *
      * **The order is significant, and re-declaring the same fields in a different order creates a SEPARATE lookup rather than reordering this one** — it is indexed independently, costs its own index, and matches only records written after you declare it. Choose the order deliberately: you can match on the first field alone, the first two together, and so on — any leading run of the list — but never on a later field by itself. Declare a separate lookup for that.
      *
-     * Query it by passing the field names joined with commas as `field` (`field=status,area`), plus one value per field you are matching. Supplying fewer values than the lookup declares returns the records grouped by the fields you left unspecified; `sortBy` then orders records within each group, not across them.
+     * Query it by passing the field names joined with commas as `field` (`field=status,area`), plus one value per field you are matching. Supplying fewer values than the lookup declares returns the records grouped by the fields you left unspecified, in declaration order: for each, records without a value for it come first, then one group per value, in the order of the value's URL-encoded text, numbers and dates included (`10` comes before `9`), and `sortBy` orders records within the innermost group. `order=desc` reverses the groups as well. On a `sensitive` field the groups come in no meaningful order.
      *
      * A lookup over several fields cannot set `unique`.
      */
     fieldNames?: string[] | undefined;
-    /** If true, enforces that this field's value is unique within your account. Not available on a lookup over several fields. */
+    /** If true, enforces that this field's value is unique within your account. Values are compared exactly, case included: `Ab-1` and `ab-1` are two different values. Not available on a lookup over several fields. */
     unique?: boolean | undefined;
     /** If true, this field also supports ordered range and prefix lookups (`from`/`to`/`prefix`) in addition to exact-match lookups. Range-enabled fields are billed at the range-index rate. Cannot be set on a sensitive field, because a blind index is not orderable. Not available on a lookup over several fields, which is an exact-match index over its fields — declare the range lookup separately. This setting is locked once the field is created. */
     rangeEnabled?: boolean | undefined;

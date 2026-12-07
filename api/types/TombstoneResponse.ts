@@ -10,7 +10,7 @@ export interface TombstoneResponse {
     recordType?: string | undefined;
     /** Identifier of the user or API key that deleted the record. */
     deletedBy?: string | undefined;
-    /** The id of the DELETE entry in the record's version history (GET /v1/records/{id}/versions), if that history is still reachable. */
+    /** The id of the DELETE entry in the record's version history (GET /v1/records/{id}/versions), if that history is still reachable. Absent when the record's type keeps no version history (`capabilities.auditHistory` false): its delete writes this tombstone only. */
     deleteVersionId?: string | undefined;
     /** A short, system-generated description of why the record was deleted. */
     deletionReason?: string | undefined;

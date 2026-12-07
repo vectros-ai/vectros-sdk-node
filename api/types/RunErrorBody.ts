@@ -18,4 +18,14 @@ export interface RunErrorBody {
     period?: string | undefined;
     /** With `AGENT_BUDGET_EXHAUSTED`: when that period resets (ISO-8601, at UTC-05:00). */
     resetsAt?: string | undefined;
+    /** With `CONCURRENT_RUN_CAP`: the value of the cap that was reached. With `RATE_LIMITED` or `PRINCIPAL_BURST_EXCEEDED`: the per-minute limit. With `SUBSCRIPTION_LIMIT_EXCEEDED`: the limit that was reached. */
+    limit?: number | undefined;
+    /** With `SUBSCRIPTION_LIMIT_EXCEEDED`: the meter whose limit was reached. */
+    meterId?: string | undefined;
+    /** With `SUBSCRIPTION_LIMIT_EXCEEDED`: the usage counted in the period. */
+    currentUsage?: number | undefined;
+    /** `concurrency` with `CONCURRENT_RUN_CAP`; `rate` with `RATE_LIMITED` or `PRINCIPAL_BURST_EXCEEDED`. */
+    limitType?: string | undefined;
+    /** With `CONCURRENT_RUN_CAP`: which cap was reached, by its name in the usage report's `limits` section: `concurrentRuns` (the environment's) or `concurrentRunsPerUser` (one user's). */
+    limitName?: string | undefined;
 }

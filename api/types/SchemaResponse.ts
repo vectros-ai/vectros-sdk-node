@@ -22,10 +22,14 @@ export interface SchemaResponse {
     lookupFields?: Vectros.LookupDef[] | undefined;
     /** UI rendering hints keyed by field id. */
     renderHints?: Record<string, Vectros.RenderHintDef> | undefined;
-    /** Feature flags for this schema. `auditHistory` (default true) controls whether a change-history (version) trail is kept for this type's data; it never affects the records themselves. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. */
+    /** Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. */
     capabilities?: Record<string, boolean> | undefined;
     /** Payload storage profile: STANDARD (externalize large payloads to S3), LOW_LATENCY (always store inline), or LARGE_PAYLOAD (always externalize). Defaults to STANDARD. */
     storageProfile?: SchemaResponse.StorageProfile | undefined;
+    /** This type's own index-time stemming (`en` or `none`), or null when it inherits the account's setting (then `en`). */
+    stemming?: (SchemaResponse.Stemming | null) | undefined;
+    /** This type's own recovery window for replaced and deleted copies, in days (0, 35, 90, 180 or 365; 0 keeps no copy). Absent when the type inherits its app context's setting. */
+    recoveryWindowDays?: (number | null) | undefined;
     /** `PUBLIC_MEDIA` when this is a public-media type (a document type for images); absent otherwise. */
     fileProfile?: SchemaResponse.FileProfile | undefined;
     /** For a public-media type: the media kinds it accepts, as declared (absent means `["image"]`). */
@@ -60,6 +64,12 @@ export namespace SchemaResponse {
         LargePayload: "LARGE_PAYLOAD",
     } as const;
     export type StorageProfile = (typeof StorageProfile)[keyof typeof StorageProfile];
+    /** This type's own index-time stemming (`en` or `none`), or null when it inherits the account's setting (then `en`). */
+    export const Stemming = {
+        En: "en",
+        None: "none",
+    } as const;
+    export type Stemming = (typeof Stemming)[keyof typeof Stemming];
     /** `PUBLIC_MEDIA` when this is a public-media type (a document type for images); absent otherwise. */
     export const FileProfile = {
         PublicMedia: "PUBLIC_MEDIA",

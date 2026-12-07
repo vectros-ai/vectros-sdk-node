@@ -34,7 +34,9 @@ export interface AppContextResponse {
     allowSelfErasure?: (boolean | null) | undefined;
     /** The days a self-requested account deletion waits before it runs (0 to 30). Absent means the default, 7. */
     selfErasureGraceDays?: (number | null) | undefined;
-    /** The golden IdP-asserted identity claim names projected, read-only, onto access profiles in this context. Filled in once per profile, the first time a sign-in for that principal can supply a value — usually at profile-creation, but for an invited member not until they actually accept and sign in, since there is nothing to project before that. Once filled, a profile's projection does not update again even if this declaration or the underlying identity data changes later. Absent when no projection is declared. */
+    /** This app context's own recovery window for replaced and deleted copies, in days (0, 35, 90, 180 or 365; 0 keeps no recovery copy: a replaced or deleted object is removed by the next lifecycle run, usually within a day or two). Absent when the context inherits the account's setting. */
+    recoveryWindowDays?: (number | null) | undefined;
+    /** The golden IdP-asserted identity claim names projected, read-only, onto access profiles in this context. Each time a member signs in to this app context, their profile here is brought in line with this list and with the claims the identity provider asserts at that sign-in; an invited member has none until they accept and sign in. Absent when no projection is declared. */
     identityProjectionClaims?: string[] | undefined;
 }
 

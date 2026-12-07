@@ -10,7 +10,7 @@ export interface PublicRecordResponse {
     type?: string | undefined;
     /** The record's public fields. */
     fields?: Record<string, Record<string, unknown>> | undefined;
-    /** When the record was created (ISO-8601). */
+    /** When the record was first published (ISO-8601). For a type whose public view is in record mode, when the record was created. For a projection type, when its current public copy was first written: it stays the same while the record stays published, and a record published again after being unpublished gets a new value. Search by it with `publishedAfter` and `publishedBefore`. */
     publishedAt?: string | undefined;
     /** How precisely each location in `fields` is public: `"exact"` for the location as stored, or a number of metres, meaning the value is the centre of a grid cell at least that many metres on a side that contains the real location, not the location itself. Set only for a type whose public view lists its public fields (`projection`); a type that makes every field public serves each location as stored and omits it. */
     geoPrecision?: Record<string, unknown> | undefined;

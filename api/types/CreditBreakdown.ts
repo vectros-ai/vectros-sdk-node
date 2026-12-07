@@ -8,7 +8,7 @@ export interface CreditBreakdown {
     searchQueries?: number | undefined;
     /** searchQueries in milli-credit precision (exact) */
     searchQueriesMilli?: number | undefined;
-    /** Credits consumed by ingesting documents/records into search indices */
+    /** Credits consumed by ingesting documents and records into search indices, including the document ingest fee and the price of each file upload */
     searchIngest?: number | undefined;
     /** searchIngest in milli-credit precision (exact) */
     searchIngestMilli?: number | undefined;
@@ -48,4 +48,8 @@ export interface CreditBreakdown {
     geocodeStored?: number | undefined;
     /** geocodeStored in milli-credit precision (exact) */
     geocodeStoredMilli?: number | undefined;
+    /** Credits consumed by data exports: 20 credits per GB of completed export (row bytes uncompressed plus file bytes; each file counted as at least 4 KB, and each record or document whose payload is stored outside the table as at least 8,000 bytes). Downloading an export is charged separately on `dataOut`. */
+    dataExport?: number | undefined;
+    /** dataExport in milli-credit precision (exact) */
+    dataExportMilli?: number | undefined;
 }

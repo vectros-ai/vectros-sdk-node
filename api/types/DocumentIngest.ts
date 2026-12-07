@@ -8,4 +8,8 @@ import type * as Vectros from "../index.js";
 export interface DocumentIngest {
     text?: Vectros.CountAndCredits | undefined;
     file?: Vectros.CountAndCredits | undefined;
+    fileStored?: Vectros.CountAndCredits | undefined;
+    fileProcessed?: Vectros.CountAndCredits | undefined;
+    /** Uploads refused after the file arrived this period because their upload price did not fit within the account's remaining limit for the period. Nothing was charged for them. */
+    fileRefused?: number | undefined;
 }

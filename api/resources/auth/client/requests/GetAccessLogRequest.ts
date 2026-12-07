@@ -13,7 +13,7 @@
  *     }
  */
 export interface GetAccessLogRequest {
-    /** Kind of subject to account for: `user`, or any ownership namespace — the built-in `org` and `client`, or one you registered such as `team`. A subject kind is your data, not a fixed list. */
+    /** Kind of subject to account for: `user`, or any ownership namespace registered in the app context, such as `org`, `client` or `team`. A subject kind is your data, not a fixed list. */
     subjectType?: string;
     /** Identifier of the data subject whose read history to return — the primary accounting-of-disclosures axis. Must be supplied together with `subjectType` (and a `contextId`). */
     subjectId?: string;
@@ -23,7 +23,7 @@ export interface GetAccessLogRequest {
     from?: string;
     /** End of the time window (ISO-8601 UTC, exclusive; defaults to now). */
     to?: string;
-    /** Restrict to a single action: `read`, `list`, `lookup`, `search`, or `rag`. */
+    /** Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`. */
     action?: string;
     /** Forensic axis — restrict to reads performed by a single credential (the API key / scoped token key id that made the call). */
     callerKeyId?: string;

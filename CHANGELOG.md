@@ -9,6 +9,320 @@ into each SDK package + mirror **and the `vectros-api-spec` repo**.
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## 0.52.0 — 2026-12-06
+
+### Breaking changes
+
+- **An upload over 51,000,000 bytes must declare a type text is never extracted from.** `POST /v1/documents/upload` refuses
+  (`400`) such a `size` when the file's type is a document format (PDF, Word, text and the others text is extracted from) or is
+  not recognized. An omitted or `application/octet-stream` `fileType` is first inferred from the file name's extension
+  (`movie.mp4` needs none); only a type still unknown after that is refused. Set `fileType` to the file's type: an image, audio,
+  video or archive type (for example `video/x-matroska`) is still accepted up to 104,857,600 bytes (100 MiB), without text
+  extraction.
+- **A document's `sourceType` is now `Document`** (was `PartnerDocument`) in `POST /v1/search` results, `POST /v1/rag` search
+  results (and sources an agent's RAG tool returns), a document hit's `metadata.model_type`, and the developer portal's webhook
+  delivery list. `GenericRecord` is unchanged. Every document reads the new value, whenever indexed, from the 0.52.0 deploy on,
+  whatever SDK version a client uses.
+  - The SDK type `SearchResultSourceType` has `DOCUMENT` (`Document`) in place of `PARTNER_DOCUMENT`. An older SDK does not fail
+    on the new value, but comparisons with `PartnerDocument` stop matching (TypeScript and Python hold the string `Document`; Java
+    reads it as an unknown value, `visitUnknown("Document")`). A search `filters` entry on `sourceType` takes either name.
+- **A write that adds a `scope:<namespace>` must name a registered namespace**, or is refused with `400`. This covers `scopes` on
+  records, documents, folders and entities; `identity` and `dataScope` on `POST /v1/auth/token`; `data_scope` and
+  `identityOverrides` keys of a role, access profile, trigger rule or invitation; `assumable` keys of a role or access profile;
+  and an app context's `meteringAxis`. Register the namespace for the app context (context-owned or tenant-wide) with `POST
+  /v1/namespaces`; `entityBacked: false` keeps it a free-form label.
+  - Messages: `Namespace '<namespace>' is not registered in this app context. Register it with POST /v1/namespaces before using
+    scope:<namespace>.`; `<field>.data_scope['scope:<namespace>'] names namespace '<namespace>', which is not registered in this
+    app context. Register it with POST /v1/namespaces first.` (likewise for `identityOverrides` and `assumable`); `meteringAxis
+    'scope:<namespace>' names namespace '<namespace>', which is not registered in this app context. Register it with POST
+    /v1/namespaces first.`
+  - Values and keys a stored row already holds stay writable and removable by an update; a create that names one is refused, even
+    when an item with its `externalId` exists. Matching of stored grants is unchanged.
+  - `org` and `client` are no exception: they are not registered at signup, and unregistered `scope:org` or `scope:client` values
+    were accepted unchecked before; register them before a write adds one.
+  - Triggers and scripts that create or update items are writes too: one whose rule or code adds a value in an unregistered
+    namespace now fails at run time with the same refusal, so register the namespaces they use before this release reaches you.
+- **Version history shows what a read of the item shows, plus its ownership.** In every `GET .../versions` response (records,
+  documents, entities, users, folders, schemas, roles, access profiles), `previousContent` holds only the fields a read returns,
+  under the same names and form (for a record: `typeName`, `userId`, `scopes`, `geocodeStatus`, ISO-8601 timestamps), plus
+  `userId` and `scopes` for a record, document, entity, folder or schema. `changedFields` (with its `summary` and `count`) covers
+  only those fields, under those names. Code that reads a field from `previousContent` under its old name, or one a read does not
+  return, must change. All of these changes apply to entries recorded before this release too.
+  - A sensitive payload value is redacted when an entry is written and stays `[redacted]` for every credential. An entry stored
+    without that redaction now has its sensitive values, judged against the type's current schema (so a field marked sensitive
+    after the entry was recorded counts too), masked as `[redacted]` when served, unless your credential may reveal them. A diff
+    that cannot be computed reports a fixed `error` message.
+- **`POST /v1/runs` answers a principal's usage quota for the period with `402` `SUBSCRIPTION_LIMIT_EXCEEDED`** (was `429`
+  `PRINCIPAL_QUOTA_EXCEEDED` with `Retry-After: 2`). The `message` is "Per-principal usage quota exceeded for this period.", with
+  `meterId`, `limit` and `currentUsage`, and no `Retry-After`. Do not retry: the quota resets with its period.
+- **Semantic and hybrid indexing take at most 1 MiB of text per item** (1,048,576 bytes of UTF-8: a document's body plus its
+  schema's searchable fields, or a record's searchable fields). A create or update supplying more to a `SEMANTIC` or `HYBRID` item
+  answers `400` and stores nothing; before, a text document between 1 MiB and the request size limit (about 6 MB) could be indexed
+  semantically. A `SEMANTIC` or `HYBRID` file document whose extracted text is over 1 MiB is not indexed and reports the new
+  `indexFailure.code` `INDEXING_TOO_LARGE` (not retried; its text stays stored and readable). `TEXT`-mode items are not limited.
+
+### Added
+
+- **Data export** (`POST /v1/admin/export`, `GET /v1/admin/export/{id}`; root API key), which answered `501` until now. It holds
+  the data of the API key's environment, live or test (no `contextScope`), or only the contexts listed in `contextScope`, and runs
+  in the background: poll until `status` is `completed` or `failed`, then download its tar volumes and `manifest.json`. `scope:
+  "subject"` (one person's data) still answers `501`, and `ExportRequest.includeAuditHistory: true` is refused with `400`
+  (`errorCode: audit_history_not_supported`): live data only.
+  - `ExportRequest.revealSensitive` (default `false`): without it, sensitive field values are written as `[redacted]`. An export
+    with `revealSensitive: true` is recorded in the read-access log with `action` `export` (`GET
+    /v1/admin/access-log?action=export`).
+  - `ExportRequestResponse.volumes` (`ExportVolume`: `number`, `fileName`, `sizeBytes`, `downloadUrl`); on `ExportManifest`:
+    `exportId`, `sourceTenantId`, `complete`, `incompleteReasons`, `revealSensitive`, `readStartedAt`, `readFinishedAt`,
+    `totalFiles`, `externalizedPayloads`, `manifestSha256`, `completenessVerified`.
+  - An export is charged 20 credits per GB when it completes, and downloading it is charged as data out. The `UsageReport` credit
+    breakdown has `dataExport` / `dataExportMilli`, and `UsageReport.limits` has `exportsPerDay` and `exportSizeLimitBytes` (your
+    plan's or agreed figures), each with `value` and `source`.
+- **New `GET /v1/public/search` parameters.**
+  - `textMode`: `or` (any word, default), `and` (every word) or `phrase` (in order, optional `slop` 0 to 10); `stopwords`: `en`
+    (default) or `none`. For `text` and `hybrid` searches with a `q`.
+  - `minSimilarity`, 0.15 (default floor) to 1, on `semantic` or `hybrid`: it can only raise the floor. `minTextRelevance`, 0 to 1
+    (default 0.3), on `hybrid`: how much of the keyword match is kept, as a fraction of the best keyword match's relevance. Each
+    needs a `q`.
+  - `publishedAfter` / `publishedBefore`: inclusive instants, `YYYY-MM-DDTHH:MM:SS.sssZ` or, on a whole second,
+    `YYYY-MM-DDTHH:MM:SSZ`; only records whose `publishedAt` falls in the window, on record-mode and projection types, with or
+    without a `q`. A type that offered public search before this release is ready once its schema is next saved (saving it once,
+    with any change, starts the background re-index); until then a window answers `400` `PUBLIC_SEARCH_WINDOW_NOT_READY`.
+- **Publish time in search results:** on a type whose public view offers search, authenticated search results (`POST /v1/search`,
+  RAG, the agents' and MCP server's search tools) can carry `published_at` (epoch milliseconds) in `metadata`.
+- **Search near a typed address.** `$near` on `POST /v1/search` also takes `{"address": "...", "radiusMeters": ...}` instead of
+  `lat` and `lon`: the address is looked up to a point, and the response carries `resolvedNear`. It needs a `typeName`, the
+  searched field must be a `geo` field of that type, and it needs the current Geocoding waiver.
+- **`stemming` on a schema** (`POST /v1/schemas`, `PUT /v1/schemas/{id}`, schema responses): `en` or `none` (indexed exactly).
+  Omitted, the account default applies, then `en`; an owner sets that default with `PATCH /developer/search-stemming`.
+- **`recoveryWindowDays`: how long replaced or deleted copies** of record and document payloads, document text, uploaded files and
+  extracted text are kept for recovery: `0` (none), `35` (default), `90`, `180` or `365`. Set it on a schema (`POST /v1/schemas`,
+  `PUT /v1/schemas/{id}`), an app context (`POST /v1/app-contexts`, `PUT /v1/app-contexts/{contextId}`) or account-wide in the
+  developer portal; the most specific level wins, and a schema or app-context response carries the value set on that schema or app
+  context itself (absent when it inherits). A shorter window, or `0`, needs the account owner (root API key or developer portal).
+- **Limits and refusals are visible.**
+  - `GET /v1/usage` returns `limits`: each concurrency and rate limit in force for your account (`scriptExecutions`,
+    `triggerRuns`, `webhookDeliveries`, `concurrentRuns`, `concurrentRunsPerUser`, `requestsPerMinute`) with `value` and `source`;
+    and `refusals`, the requests each concurrency limit refused in the last 24 hours.
+  - A script execution or run start refused by a concurrency limit carries `limitType` (`concurrency`), `limitName` (as in
+    `limits`) and `limit` in its `429` body. A per-minute `429` from the API also carries `limitType` `rate` and `limit`.
+    `errorCode` values are unchanged.
+  - New `limit.reached` webhook event, sent to the webhooks subscribed to it (at most the ten oldest) when a concurrency limit
+    refuses a request, at most once per environment, limit and hour, and never for the webhook delivery limit itself; `data`
+    carries `limitName`, `limit`, `limitType`, `hourStart`, `reachedAt`.
+- **`GET /v1/ping` reports `apiVersion`**, the version of the API surface the server publishes, the same version number as the
+  SDKs generated from it (for example `0.52.0`). Compare it with your SDK's version: a server ahead of your SDK may offer
+  operations and fields your SDK does not have yet.
+- **`scopeFilters` may name one namespace more than once** (`POST /v1/search`, `POST /v1/rag`'s `search.scopeFilters`, the agent's
+  `rag_ask` tool), meaning any of its values (`["org:a", "org:b", "org:c"]`), up to 50 entries (was 16).
+- **`extraction.outcome` `CUT_SHORT`:** reading a file was stopped for taking longer than allowed for its size, or more memory
+  than one file may use. Any text read by then is kept as for `TRUNCATED`, and `extraction.truncated` is then `true`.
+- **An e-mail when public traffic stops** at the reserve kept for your own apps, the monthly limit, or your account's own overage
+  limit: to the account owner, at most once a month for each, and not while the account is suspended or public access is off in
+  both environments.
+
+### Changed
+
+- **File uploads are charged when the file arrives, by size.** Each upload and re-upload costs 0.1 credit, plus 0.02 credit for
+  every started 1,000,000 bytes after the first. This replaces the document ingest fee for uploads (text ingests are unchanged).
+  - Stored without its text being read, for a flat 0.1 credit: any file over 51,000,000 bytes, whatever its type
+    (`extraction.outcome` `NOT_EXTRACTED`; `TOO_LARGE` appears only on files extracted under the earlier limit), and an image,
+    audio or video file in a format recognized from its content. Other files, including archives, executables and images of a
+    public-media type, pay the size price.
+  - `POST /v1/documents/upload` answers `402` `SUBSCRIPTION_LIMIT_EXCEEDED` when the price of the declared `size` does not fit the
+    month's remaining credit limit. A file whose price no longer fits when it arrives is deleted unprocessed and not charged, and
+    its document reports `indexFailure.code` `SUBSCRIPTION_LIMIT_EXCEEDED`.
+  - `GET /v1/usage` counts `documents.ingest.fileStored` and `documents.ingest.fileProcessed` (uploads charged each price) and
+    `documents.ingest.fileRefused` (refused after arrival).
+- **Keyword search matches other forms of a word.** Text is indexed with an English stemmed, accent-folded copy (`invoice` finds
+  `invoices`, `cafe` finds `café`); an exact match scores higher. `stemming` on `POST /v1/search` and the `POST /v1/rag` search
+  block sets it per request: `true` by default in `TEXT` mode, `false` in `HYBRID`; `COMPLEX` is always exact; public search takes
+  the same defaults.
+  - Items indexed before this release, or of a type whose `stemming` or account default changes, keep their indexing until next
+    written.
+  - Search storage counts the copy: about 0.8 times the size of English text, up to about the same size for other Latin-script
+    text; none for text with no Latin letters or with `stemming: none`. Search ingest counts the text once.
+- **Common English words no longer count in an `OR` or `AND` keyword search** (such as `and`, `the`, `of` and `to`, capitalised or
+  not), so such a word neither widens an `OR` match nor is required by an `AND` match. A new `stopwords` option on `POST
+  /v1/search` and the `POST /v1/rag` search block sets it: `en` (default) drops them, `none` keeps every word.
+  - This changes the results of existing `OR` and `AND` searches on `POST /v1/search` and `GET /v1/public/search` (including a
+    public search with no `textMode`: its default is `or`, in `text` and `hybrid`), and of the RAG search block in `TEXT` mode,
+    the agents' `hybridSearch` tool and the MCP server's `hybrid_search` tool when they use `OR` or `AND`.
+  - Unaffected: `PHRASE`, `COMPLEX`, a query made only of stopwords, the semantic leg, and an authenticated `HYBRID` search with
+    no `textMode` (`PHRASE` by default). To match a stopword, send `stopwords: "none"` (`stopwords=none` on the public route; the
+    RAG search block, the agent-run `search_content` tool and the agents' and MCP server's search tools take it too), or put it in
+    a phrase.
+- **A suspended account is refused.** Calls with its API keys or tokens answer `403` `errorCode` `ACCOUNT_SUSPENDED` ("This
+  account is suspended. Contact Vectros support."), as do inference (`/v1/chat`, `/v1/rag`), a new run (`/v1/runs`), and the
+  developer portal's writes and credential-issuing or end-user-data reads.
+  - Still open: the public maintenance status, the portal's other reads, accepting the Terms, and actions that revoke, delete or
+    turn something off.
+  - Public reads and search answer `503` `UNAVAILABLE`.
+  - A run in flight gets no new model call (`RUN_NOT_LIVE`) or tool call (`CONTEXT_UNAVAILABLE`); a call already made is charged.
+    A trigger does not run; each refused firing shows as a trigger failure `PRINCIPAL_UNRESOLVED`, not retried.
+  - Webhooks due while the account is suspended are not sent, either then or after the unsuspend. A file whose bytes arrive while
+    the account is suspended is discarded: upload it again after the unsuspend (a public-media-type document as a new document,
+    with a new `externalId` or none, because the pending upload URL targets the object that arrived and fails with `412`).
+- **An account that has never accepted the Terms of Service is limited to accepting them.** Until then the developer portal and
+  CLI can only read Terms status, accept the Terms, read the signed-in profile, list memberships and switch account; other
+  developer calls answer `403` `TERMS_NOT_ACCEPTED`.
+- **The limit on agent runs in flight at once now depends on the plan.** Per environment (and per user): Free 3 (1), Starter 5
+  (2), Pro 10 (3), Scale 20 (5), Enterprise 40 (10); before, every plan allowed 20 (5). Over the limit is still `429`
+  `CONCURRENT_RUN_CAP`, retryable. Concurrent script executions and trigger runs are unchanged: 10 per account on every plan.
+- **Geocoding is no longer available on the Free plan:** no new `geo` field or geocoding source, no `$near` search, no signing the
+  waiver, and no address lookups. Stored geo data is kept; upgrading to any paid plan turns geo back on for a tenant whose waiver
+  is signed.
+- **The Geocoding waiver has a new version** that also covers addresses sent in a search. A tenant whose owner signed the earlier
+  version keeps geo on; to search near an address, an owner signs the current one in the developer portal, under Geo & geocoding.
+- **A type is refused when its filterable fields need more search-index keys than the index can hold:** 36 (a `geo` field uses 2,
+  a number, date or instant array 3, any other filterable field 1), or 35 for the public copy of a projection type whose view
+  offers search, which also indexes the publish time (counted over the fields the view lists).
+  - Filterable number, date or instant array fields are also limited in bytes of search-index range keys, each using 2 × (9 + the
+    length of its fieldId) + 48: 240 on a record type (230 if it publishes whole records with public search), 253 on a document
+    type; a projection type's public copy 240 (215 when its view offers search). A projection `publicView` type is held to its
+    public copy's key count and range-key bytes as well. A schema write that adds past the key-count or range-key-byte limit is
+    refused with `400`.
+  - A type created before this release keeps saving while a change adds no key and no range-key bytes, but a projection type whose
+    copies need more than 35 keys cannot start offering public search until a field leaves the view or is made non-filterable.
+  - A `SEMANTIC` or `HYBRID` document whose payload would need more search-index keys than a vector can hold (each undeclared
+    bounded value counts one) is refused with `400` on the write; a `TEXT` or `NONE` document is not. A `TEXT` or `NONE` document
+    is also no longer refused for the size of its filterable payload values (`SEMANTIC` and `HYBRID` documents still are).
+- **Newly refused on a write:** a blank `userId` on any write that sets an owner; a document title over 1,024 bytes of UTF-8
+  (create, upsert, upload or update that sets it). An update or re-upload that leaves the title as it is keeps saving, even when
+  an older `TEXT` or `NONE` document's title is longer.
+- **Search refusals:** a semantic or hybrid search whose filters need more than the 100 conditions the index allows now answers
+  `400` `SEARCH_FILTER_TOO_LARGE`, naming the count (it failed with a server error, or answered from text alone).
+- **Newly reserved names.**
+  - Field names starting with `_text_`, in any letter case: such a metadata key is not indexed, and a filterable schema field,
+    filter or `sortBy` with the prefix is refused with `400`.
+  - A payload or metadata key `parent_chunk_key` is ignored by search, as `text`, `timestamp` and the other platform keys are; a
+    metadata key of exactly the name `index_created_at` is not indexed.
+  - `published_at`, on a type whose public view offers search: a schema write giving such a type a filterable field of that name
+    (or, on record mode, making it the view's publish condition field) is refused. A type that already had one is refused only at
+    its next schema write; meanwhile the index holds the publish time under that name, so a filter on `published_at` matches the
+    publish time. `sortBy=published_at` on `POST /v1/search` still works for your own field.
+- **A projection type's `publishedAt` no longer moves when a published field or the expiry is edited.** On `GET
+  /v1/public/records` and `GET /v1/public/search` it was the time the public copy was last rewritten; it now stays at the first
+  write for as long as the record stays published. Republishing, or extending a passed expiry (a new publication), gives a new
+  value. A copy already rewritten before this release keeps its current value; record-mode types are unchanged (creation time).
+- **New `indexFailure.code` `INDEXING_DEADLINE_EXCEEDED`:** semantic indexing did not finish in one run (a hybrid item may still
+  be found by keyword search). It is retried once automatically; if it stops again the item is not found by search at all until an
+  update that changes it re-runs indexing.
+- **Re-indexing is skipped or cheaper when indexed content did not change.** Updating a record field that is neither searchable
+  nor filterable no longer re-indexes; re-indexing unchanged text (for example after an owner, folder, filterable field or
+  `externalId` change) no longer re-computes embeddings. Search results are the same.
+- **Version history entries.**
+  - A change made with the root key, or a scoped token minted without a user, records `changedBy` `key:<keyId>` (was `SYSTEM`); a
+    scoped token bound to a user records that user, however bound.
+  - A record of a history-keeping type, or an upload started but never completed, removed because it expired, gains a `DELETE`
+    entry with `changedBy` `SYSTEM` and `changeReason` `Expired by its time to live` (before, its history ended at its last
+    write).
+  - For both of these changes, entries recorded earlier keep their values.
+  - A type with `capabilities.auditHistory` `false` leaves only a tombstone on delete or expiry: no `DELETE` entry, and `GET
+    /v1/records/{id}/tombstone` omits `deleteVersionId`. Entries from while it kept history remain; types that keep history are
+    unchanged.
+  - Finishing a record's indexing no longer adds an `UPDATE` entry (it still writes `indexStatus` and moves `version`), so
+    `previousVersion` values in `GET /v1/records/{id}/versions` can skip numbers. Geocoding an address into a `geo` field, or
+    requesting a re-geocode, adds one only if coordinates were written or cleared, with `changeReason` `Geocoded:
+    recordType=<type>` (was `Updated: recordType=<type>`); a status-only change (not found, failed, held, retried) adds none.
+    Earlier entries are unchanged.
+- **App contexts.**
+  - The CLI's bootstrap credential can change `identityProjectionClaims`, `allowSelfErasure` and `selfErasureGraceDays` of its own
+    app context with `PUT /v1/app-contexts/{contextId}` (before, only a root key could). With `POST /v1/app-contexts?upsert=true`,
+    a credential confined to one app context may update only that one.
+  - `POST /v1/app-contexts` for an existing `contextId` without `?upsert=true` returns only `contextId` and `created` to a
+    credential without `app-contexts:r` or confined to another context (it returned the settings). Root keys, credentials that may
+    read the context, and `?upsert=true` still get the full body.
+- **An access profile's `identityProjection` follows each sign-in** through the app context's identity provider, matching
+  `identityProjectionClaims` and the claims asserted now: values are updated, newly declared names added, and names no longer
+  declared or asserted removed (an empty result removes `identityProjection`). It used to be filled once. A member who never signs
+  in there keeps their values.
+  - Captured `exp`, `iat` and `nbf` claims are epoch seconds, as in the token (in `identityProjection` they were epoch
+    milliseconds); a value captured before this release reads as an object until that user next signs in.
+- **`GET /v1/admin/logs` limits:** a window (`startTime` to `endTime`, or now) of at most **7 days** (longer answers `400` naming
+  the limit), and **2** log searches in progress per tenant (more answers `429` with `Retry-After`). Within these limits and in
+  time, results are unchanged. A search that does not finish in time answers `400` `LOG_SEARCH_TIMED_OUT` instead of an empty
+  list.
+- **Concurrent writes from one account are queued, not refused.** Simultaneous script and trigger commits, run starts, and prepaid
+  chat and RAG calls no longer refuse each other: a run start or chat call is no longer answered `429 BALANCE_BUSY` because
+  another write was in progress, and no script commit refused for a conflict with the account's own metering.
+- **Usage counters update about a second after the write.** `GET /v1/usage`, and plan limits reading the same counters, reflect a
+  script or trigger commit shortly after it returns.
+- **`POST /v1/runs` with an `Idempotency-Key` whose run is still starting** waits up to 3 seconds for it before `409
+  IDEMPOTENCY_IN_PROGRESS` with its id; still starting after that, `503` `BALANCE_UNAVAILABLE`, to retry. It never names a run
+  that did not start (if the first request was refused, the retry starts the run). Until a run has started, `GET /v1/runs/{id}`
+  and `GET /v1/runs` do not return it and `POST /v1/runs/{id}/cancel` answers `404`.
+- **Documentation only: matching is exact, case included**, for `externalId` (records, documents, uploads, users, entities), a
+  `unique` lookup field and a lookup's `value`: `Ab-1` and `ab-1` differ and nothing is trimmed, so lowercase a human-typed value
+  such as an email address first. Behaviour is unchanged.
+
+### Fixed
+
+- **A record or document the keyword index refuses no longer reads `INDEXED`** while keyword search cannot find it. It ends
+  `indexStatus: FAILED` with `indexFailure.code` `TEXT_INDEX_FAILED` (still found by semantic search) or `INDEXING_FAILED`
+  (keyword-only items), and is not retried.
+- **A failed read of a large payload while indexing is no longer treated as no text:** the item ends `FAILED` and is retried,
+  instead of ending `SKIPPED` or indexing part of its text. A retry after a failed read during an update does not bill ingest
+  again for unchanged text.
+- **A create that returns an existing record or document** (`externalId` in use) now carries `payloadPartial: true` when its large
+  payload cannot be read, as a read by id does.
+- **A CSV file's text is read again.** A CSV with more than a few rows was stored without text (`extraction.outcome`
+  `UNSUPPORTED`) and could not be searched; such a file keeps no text until uploaded again.
+- **A field named `class` is an ordinary field** in record, document, entity and user payloads (any depth), captured identity
+  claims and schema field names. Before, a write could succeed but the item could not be read, listed or updated; such items can
+  be read again. Indexing, version history and triggers skipped meanwhile are not replayed.
+- **`createdBefore` no longer drops an edited record from a keyword search.** `TEXT` search and the keyword half of `HYBRID`
+  (`POST /v1/search` and every route taking `createdAfter` / `createdBefore`) filtered on last indexing time; they now filter on
+  creation time, for items indexed from this release on (items last indexed before it keep the old behaviour until their next
+  edit). Every mode judges both by the same creation time, allowing 30 seconds either way for caller clock difference, so a record
+  first indexed more than 30 seconds after creation is no longer returned by a `createdAfter` later than its creation (until now a
+  semantic search could still return it).
+- **A semantic range search over the elements of a `number`, `date` or `instant` array field finds its matches** (it answered
+  `200` with an empty list; hybrid found such a record only if its text matched too, and now finds it by meaning as well). Text
+  search was not affected. Records indexed before this release are found this way once next updated.
+- **`auditDisposition: "purge"` works for every subject type** on `POST /v1/erasure-requests`: `user` and any entity-backed
+  namespace, including your own (any namespace other than `org` and `client` was refused with `400`). It now finds a version
+  through every owner it had when written, and an entity's history through each of its parents. A namespace without entities is a
+  label, not a subject, so nothing is found through it.
+- **Deleting an app context removes the audit history of entities in namespaces registered to it** (it stayed until the account
+  was deleted).
+- **A membership record type keeps a single schema.** A second schema of a type an identity namespace uses for membership (a
+  `basedOn` variant or another base), or pointing `membershipRecordType` at a type with several in the grant-record app context,
+  now answers `400`. Both were accepted, and membership in that namespace then resolved to nothing for every user.
+- **A role still in use cannot be deleted.** `DELETE /v1/app-contexts/{contextId}/roles/{roleId}` answers `409` when a trigger
+  rule in the context composes it, or a bound issuer assigns it through `selfSignupPolicies` (as already for an access profile),
+  or when either cannot be read. Before, the delete succeeded: the rule lost that access (one left with no role no longer runs)
+  and new self-signups of that type were refused.
+- **A script execution is no longer refused over the concurrency limit while fewer than the limit run** (bursts could be refused
+  with free slots). A trigger run waits for a slot as before. During a brief fault in concurrency tracking, a request may be
+  admitted unchecked, or refused with this `429` below the limit; retry it.
+- **`POST /v1/records/batch`**
+  - no longer times out (`504`) on large batches billed as overage;
+  - a `429` for too many collisions sends only `Retry-After` (seconds to window reset) with `errorCode` `RATE_LIMITED` as before,
+    not `X-RateLimit-Limit` / `X-RateLimit-Remaining` (it sent the collision allowance, 100, as `X-RateLimit-Limit`, which read as
+    the per-minute limit).
+- **Writes to one record in one all-or-nothing batch, script or trigger run are now charged one version-history entry** (they are
+  stored as one change with one entry, but each write was charged audit storage), sized at the record as it was before the batch
+  or run; an update or increment of a record created in the same batch or run is not charged. Single writes are unchanged; past
+  charges are not adjusted.
+- **A record's update triggers no longer run when the platform repairs the record** after a large payload failed to store
+  following a script's or batch's writes (the repair ran and billed every update trigger of the type, even for a just-created
+  record); no history entry is added.
+- **`Retry-After` and error-detail fixes.**
+  - `POST /v1/runs` rate limits (`429` `RATE_LIMITED`, `PRINCIPAL_BURST_EXCEEDED`, `PROBE_BUDGET_EXHAUSTED`) give the seconds to
+    window reset, 1 to 60 (was always `2`).
+  - `POST /v1/scripts/execute` does too when the uniqueness-probe budget is spent (was `60`).
+  - `POST /v1/runs`' monthly credit limit `402` now carries `meterId`, `limit` and `currentUsage`, as the principal-quota `402`
+    does.
+- **API reference corrections.**
+  - Nine operations that described their own `429` (`POST /v1/records/batch`, `/v1/scripts/execute`, `/v1/chat`,
+    `/v1/documents/{id}/ask`, `/v1/rag`, `/v1/runs` and the three public read routes) now list the headers they send:
+    `Retry-After`, and `X-RateLimit-Limit` / `X-RateLimit-Remaining` where sent.
+  - Every `POST`, `PUT`, `PATCH`, `DELETE` and `GET` operation documents the `503` `WRITE_FROZEN` (maintenance pause; retry after
+    `Retry-After`) and `402` `SUBSCRIPTION_LIMIT_EXCEEDED` (for example your monthly credit limit or an app context's per-user
+    cap) it can answer. These already existed; SDKs may now raise their specific error classes.
+  - `includedCredits` in `GET /v1/usage` equals `limit` unless an overage agreement sets a different included amount, reported
+    even with no monthly limit. The value is unchanged.
+
 ## 0.51.0 — 2026-11-25
 
 ### Breaking changes
