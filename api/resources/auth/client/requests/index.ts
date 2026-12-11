@@ -11,6 +11,7 @@ export type { GetAccessLogRequest } from "./GetAccessLogRequest.js";
 export type { GetAccessProfileRequest } from "./GetAccessProfileRequest.js";
 export type { GetAccessProfileVersionsRequest } from "./GetAccessProfileVersionsRequest.js";
 export type { GetAdminLogsRequest } from "./GetAdminLogsRequest.js";
+export type { GetAppContextDeletionCertificateRequest } from "./GetAppContextDeletionCertificateRequest.js";
 export type { GetAppContextRequest } from "./GetAppContextRequest.js";
 export type { GetIssuerRequest } from "./GetIssuerRequest.js";
 export type { GetRoleRequest } from "./GetRoleRequest.js";

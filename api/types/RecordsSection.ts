@@ -9,5 +9,4 @@ export interface RecordsSection {
     writes?: Vectros.RecordWrites | undefined;
     primaryStorageBytes?: Vectros.StorageEntry | undefined;
     secondaryStorageBytes?: Vectros.StorageEntry | undefined;
-    auditStorageBytes?: Vectros.StorageEntry | undefined;
 }

@@ -13,5 +13,6 @@ export interface LimitsSection {
     concurrentRunsPerUser?: Vectros.LimitInForce | undefined;
     exportsPerDay?: Vectros.LimitInForce | undefined;
     exportSizeLimitBytes?: Vectros.LimitInForce | undefined;
+    subjectExportsPerDay?: Vectros.LimitInForce | undefined;
     requestsPerMinute?: Vectros.LimitInForce | undefined;
 }

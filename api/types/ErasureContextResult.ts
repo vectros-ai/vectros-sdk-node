@@ -12,6 +12,8 @@ export interface ErasureContextResult {
     documentsDeleted?: number | undefined;
     /** Number of folders deleted in this context. */
     foldersDeleted?: number | undefined;
-    /** Number of identity rows deleted: 1 for the subject's user or identity-entity record (its lookup rows are removed with it but not counted). Because the subject's identity is account-wide rather than per-context, it is counted only once here — against the first context swept — and only when the identity was deleted; otherwise it is 0 everywhere and the certificate's `identityRetained` is true. */
+    /** Number of folders the subject solely owned that were kept, not deleted, because they still held something this erasure does not delete: a document, record or sub-folder that belongs to another owner, or that the subject shares with one. A kept folder keeps its name and still names the subject as its owner, so the items in it keep a folder to belong to. Counted neither in `foldersDeleted` nor in the result summary's `sharedRowsSkipped`. */
+    foldersKeptNotEmpty?: number | undefined;
+    /** Number of identity rows deleted: 1 for the subject's user or identity-entity record (its lookup rows are removed with it but not counted). Because the subject's identity is account-wide rather than per-context, it is counted only once here — against the first context swept — and only when the identity was deleted; otherwise it is 0 everywhere and the result summary's `identityRetained` is true. */
     identityRowsDeleted?: number | undefined;
 }

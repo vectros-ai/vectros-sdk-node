@@ -8,7 +8,7 @@ export interface CreditBreakdown {
     searchQueries?: number | undefined;
     /** searchQueries in milli-credit precision (exact) */
     searchQueriesMilli?: number | undefined;
-    /** Credits consumed by ingesting documents and records into search indices, including the document ingest fee and the price of each file upload */
+    /** Credits consumed by indexing documents and records for search (each item indexed, and each write that changed what the index holds), removing items from the index, the document ingest fee and the price of each file upload */
     searchIngest?: number | undefined;
     /** searchIngest in milli-credit precision (exact) */
     searchIngestMilli?: number | undefined;
@@ -24,7 +24,7 @@ export interface CreditBreakdown {
     identity?: number | undefined;
     /** identity in milli-credit precision (exact) */
     identityMilli?: number | undefined;
-    /** Estimated storage credits this period (final billing runs at cycle end) */
+    /** Estimated storage credits this period. Storage is billed each week, for the bytes held over that week. */
     storageEstimate?: number | undefined;
     /** storageEstimate in milli-credit precision (exact) */
     storageEstimateMilli?: number | undefined;
@@ -36,7 +36,7 @@ export interface CreditBreakdown {
     dataOut?: number | undefined;
     /** dataOut in milli-credit precision (exact) */
     dataOutMilli?: number | undefined;
-    /** Credits consumed by script execution time (trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools) beyond the allowance your billable operations earned. See the `execution` section for the millisecond figures behind this charge. */
+    /** Credits consumed by script executions (trigger rules, synchronous `POST /v1/scripts/execute` calls and agent script tools): the per-execution fee, plus execution time beyond the allowance your billable operations earned. See the `execution` section for the figures behind this charge. */
     scriptExecution?: number | undefined;
     /** scriptExecution in milli-credit precision (exact) */
     scriptExecutionMilli?: number | undefined;
@@ -52,4 +52,24 @@ export interface CreditBreakdown {
     dataExport?: number | undefined;
     /** dataExport in milli-credit precision (exact) */
     dataExportMilli?: number | undefined;
+    /** Credits consumed by read-access log entries: 4 milli-credits for each logged read, inside the read allowance too. A data export's log entry is not charged here. */
+    readAccessLog?: number | undefined;
+    /** readAccessLog in milli-credit precision (exact) */
+    readAccessLogMilli?: number | undefined;
+    /** Credits consumed by setup operations: 40 milli-credits for each API call that creates or changes a folder, schema, role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script or namespace, or deletes a folder, schema, role, script or namespace. A repeated call that changes nothing is not charged, except a new script version or a new agent version, which is charged each time. */
+    setupOperations?: number | undefined;
+    /** setupOperations in milli-credit precision (exact) */
+    setupOperationsMilli?: number | undefined;
+    /** Credits consumed by scoped-token mints: 12 milli-credits for each token issued by `POST /v1/auth/token`. Token exchange and assume are not charged. */
+    tokenMints?: number | undefined;
+    /** tokenMints in milli-credit precision (exact) */
+    tokenMintsMilli?: number | undefined;
+    /** Credits consumed by webhook deliveries: 25 milli-credits for each delivery attempt that sent a request to your endpoint, whatever the outcome; each retry is its own attempt. Attempts that send nothing, `limit.reached` deliveries, and attempts sent while your account is at its credit limit are not charged. */
+    webhookAttempts?: number | undefined;
+    /** webhookAttempts in milli-credit precision (exact) */
+    webhookAttemptsMilli?: number | undefined;
+    /** Credits consumed by re-indexing for public search: when a type that already has records starts offering public search, or its public view changes between record and projection mode, each record (or public copy) re-indexed so a search can filter it by publish time is charged once as an indexed write, the record write plus its indexing. */
+    publicSearchReindex?: number | undefined;
+    /** publicSearchReindex in milli-credit precision (exact) */
+    publicSearchReindexMilli?: number | undefined;
 }

@@ -16,5 +16,6 @@ export interface ContextDetail {
     search?: Vectros.SearchSection | undefined;
     documents?: Vectros.DocumentsSection | undefined;
     records?: Vectros.RecordsSection | undefined;
+    history?: Vectros.HistorySection | undefined;
     inference?: Vectros.TenantInferenceSection | undefined;
 }

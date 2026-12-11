@@ -18,7 +18,7 @@ export interface ExportManifest {
     totalDocuments?: number | undefined;
     /** Total number of folders included across all exported contexts. */
     totalFolders?: number | undefined;
-    /** Total number of identity rows included (users and identity entities, in any namespace). */
+    /** Total number of identity rows included (users and identity entities, in any namespace). For a subject export, the person's own identity row. */
     totalIdentities?: number | undefined;
     /** The export's id, also written into `manifest.json`. */
     exportId?: string | undefined;
@@ -26,9 +26,9 @@ export interface ExportManifest {
     sourceTenantId?: string | undefined;
     /** True when nothing the export read was dropped and the completeness check found no row it left out. On its own it does not say that every row is in the export: that is `completenessVerified`. When false, `incompleteReasons` says why. */
     complete?: boolean | undefined;
-    /** True when an independent check accounted for every row created before the export started: each was exported, or was deleted while the export ran. Rows created in the 10 seconds before it, or later, are not checked. False when some rows could not be checked. */
+    /** True when an independent check accounted for every row created before the export started: each was exported, or was deleted while the export ran. Rows created in the 10 seconds before it, or later, are not checked. False when some rows could not be checked. Always false for a subject export: the independent check covers whole contexts, not one person's rows. */
     completenessVerified?: boolean | undefined;
-    /** Why the export is not complete, when it is not: `rows_withheld` (a row whose schema, or an agent version whose agent, is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows` or `walk_probe_found_unclassified_model`. `manifest.json` has the details. */
+    /** Why the export is not complete, when it is not: `rows_withheld` (a row whose schema, or an agent version whose agent, is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows`, `walk_probe_found_unclassified_model` or, for a subject export, `subject_removed` (the person was erased or deleted before the export finished). `manifest.json` has the details. */
     incompleteReasons?: string[] | undefined;
     /** Whether sensitive field values were exported in full (true) or masked (false). */
     revealSensitive?: boolean | undefined;

@@ -9,6 +9,188 @@ into each SDK package + mirror **and the `vectros-api-spec` repo**.
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## 0.53.0 — 2026-12-11
+
+### Breaking changes
+
+- **`GET /v1/usage`: version history has its own section, and `records.auditStorageBytes` is removed.** The new `history`
+  section (also on each environment and context) reports the history kept for everything you create or change on two
+  lines: `history.primaryStorageBytes` (the history entries, at the database storage rate) and
+  `history.secondaryStorageBytes` (the content of larger entries, stored in S3, at the S3 storage rate). Read history storage
+  from `history` instead of `records.auditStorageBytes`.
+
+### Added
+
+- **New charges, each on its own usage report line:** a setup operation (a call that creates or changes a folder, schema,
+  role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script or namespace, or
+  deletes a folder, schema, role, script or namespace) is 40 milli-credits; a scoped-token mint 12 milli-credits; a webhook delivery attempt that sent a request
+  25 milli-credits. A repeated call that changes nothing is not charged, except a new script version or a new agent version,
+  which is charged each time. An attempt made once your account has reached its limit for the month, and cannot spend more,
+  is counted but not charged.
+- `GET /v1/usage`: `credits.breakdown` adds `readAccessLog`, `setupOperations`, `tokenMints` and `webhookAttempts` (each with
+  its `…Milli` exact value); the `execution` section adds `chargedExecutions`, `feeCredits` and `feeCreditsMilli`.
+  `readAccess.rowCredits` now reports the recorded charge.
+- **A schema's `publicView` states its publish-time window: `windowState`** (read-only, while the view offers `search`). `status` is
+  `ready`, `preparing` or `unavailable` (not being prepared now: save the schema to prepare it again), and `stoppedAtLimit: true` says the preparation
+  stopped at the account's monthly credit limit and continues when the next billing period starts. Ignored on requests.
+- `GET /v1/usage`: `credits.breakdown` adds `publicSearchReindex` (with its exact `publicSearchReindexMilli`): the credits charged
+  for re-indexing existing records when a type starts offering public search.
+- **Exclusion filters on public search: `filter.<field>.ne` and `filter.<field>.nin`.** `GET /v1/public/search` leaves out the records
+  whose value is the one sent (`filter.city.ne=Leeds`) or any of the values sent (`filter.city.nin=Leeds,York`); a record with no value
+  for the field is kept.
+- **A public search near a place can also keep the records with no location: `unlocated=include`.** With `near.*` and a `q`,
+  `GET /v1/public/search` returns the records within the radius and the records with no location, in the usual order; a record with
+  no location carries no `distanceMeters`.
+- **Exclusive range bounds and string ranges on public search.** `GET /v1/public/search` takes `filter.<field>.gt` and
+  `filter.<field>.lt`, which leave the bound's own value out (`filter.price.gt=10&filter.price.lt=20`), and a range on a filterable
+  `string` or `enum` field in `text` search, compared by Unicode code point (`filter.postcode.from=LS1&filter.postcode.lt=LS3`); a
+  string range in `semantic` or `hybrid` search is a `400`. A string-range bound may contain letters and digits of any alphabet, `_`,
+  `.` and `-` (not first); a value with spaces or other characters can't be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4
+  address (`10.0.0.1`) or `true`/`false`; bounds are compared in their composed Unicode form (NFC). A field can take a range and `filter.<field>.ne` together
+  (`filter.price.from=10&filter.price.to=20&filter.price.ne=15`).
+- **Higher public search limits.** `GET /v1/public/search` takes up to 25 values in `filter.<field>.in` and `filter.<field>.nin` (was 10),
+  a range, set or exclusion on up to five fields (was three), and a `q` of up to 512 characters (was 256) and 32 words (a word is a run of letters and digits). A search sends at
+  most 100 filter values in all, counting each exact filter, range bound and `.ne` as one and each value of a set as one; more is a
+  `400` before any rate-limit token is used.
+- **A script destination can authenticate with OAuth2 client credentials: `authentication.kind` `oauth2_client_credentials`.** The
+  destination names a `tokenUrl`, a `clientId`, the secret holding the client secret (`clientSecret`) and an optional `scope`; Vectros
+  obtains and reuses the access token and sends it as `Authorization: Bearer <token>`. The token request body is form-encoded (`bodyFormat` `form`, the
+  default) or JSON (`bodyFormat` `json`), chosen per destination. Vectros never gives a script the client secret or the
+  token.
+- **The erasure result summary counts the folders an erasure kept: `perContext[].foldersKeptNotEmpty`.** An erasure keeps a folder
+  the subject solely owns while that folder still holds something the erasure does not delete (another owner's document, record or
+  sub-folder, or a record kept because it is co-owned). A kept folder is counted here, not in `foldersDeleted` or
+  `sharedRowsSkipped`; it keeps its name and still names the subject as its owner. Once those items are moved or deleted, delete
+  the folder with `DELETE /v1/folders/{id}`. A later erasure of the same subject also deletes it, but only when the first erasure
+  kept the subject's identity (it did not cover every context); after one that deleted the identity, a new request for that
+  subject is refused with `400`.
+- **A write that would leave data owned only by a subject whose erasure is in progress is refused with `409` `SUBJECT_ERASURE_IN_PROGRESS`** while the erasure request runs. So is a write of a co-owned record whose schema lists that subject's dimension in `publicView.ownedBy`. In `POST /v1/records/batch` the item fails with that code, or with `erasure_status_unavailable` (retry the item) when the erasure status cannot be read.
+- **A scoped key or token whose user is deleted or being erased is refused with `403`** within three minutes, on every route except `GET /v1/models` (the model catalog) and `GET /v1/auth/jwks` (the platform's public signing key), neither of which holds any of your data, and in agent runs; a trigger whose service principal is being erased stops executing.
+- **Deletion certificates.** A completed deletion now has a certificate: identifiers, times and counts only, never the deleted
+  content, with a `fingerprint` (lower-case hexadecimal SHA-256 of the certificate's canonical JSON without its `fingerprint`
+  member, RFC 8785) you can recompute to check that your copy is unchanged.
+  - `GET /v1/erasure-requests/{requestId}` carries `deletionCertificate` once the request has completed (absent before, and on a
+    request completed before this release). The SDK type is `DeletionCertificate`.
+  - `GET /v1/app-contexts/{contextId}/deletion-certificate` (new, root key only) returns the certificate of the context's most
+    recent completed deletion, or `404` while none has completed.
+  - After a context delete or an end-subject erasure, `residuals` also lists `exports` (a data export taken before the deletion: kept for 7 days after it completes, and each of its files is deleted at most 10 days after it was written); a tenant teardown and an account deletion do not list it.
+  - The certificate of a context delete or an end-subject erasure is issued only once every audit-history erase that deletion started is confirmed. Its `pending` member lists the stores where a copy may remain because its removal was started and not yet confirmed when the certificate was issued (`searchIndex` and `vectorIndex`; a store is listed whether or not it held a copy), each with `days` and `latestSurvivalDate`. A tenant teardown and an account deletion have no `pending` member.
+- **`scopeSize` on every role and access profile read: how close the compiled permissions are to the scope-size limit.** It reports
+  `compressedBytes` against `limitBytes` (5,632), `clauses` against `clauseLimit` (300), and `overLimit`, the sign-in's own verdict
+  over all three limits (the third, 262,144 uncompressed bytes, is not reported as a number), measured exactly as a sign-in measures
+  them; for a profile that composes roles through `roleIds`, on the composed total. Track it in CI to see a breach coming.
+- **Person-level data export** (`POST /v1/admin/export` with `scope: "subject"`; root API key). Names the person with `subjectType`
+  (`user`, or an entity-backed namespace) and `subjectId` or your `externalId`; an unknown subject is refused with 400. The export holds
+  every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context
+  or the ones in `contextScope`, plus their identity row, a user's access profiles, and the ids of the rows that reference them
+  (`references`). Configuration is not included. The manifest names the subject (`subject`). `completenessVerified`: "Always false for a
+  subject export: the independent check covers whole contexts, not one person's rows." Same archive, links, retention and charge as a
+  tenant export; subject exports have their own daily number (`subjectExportsPerDay`), and one export runs at a time per person.
+- Read-access log: an `export` entry of a subject export names the person.
+
+### Changed
+
+- **Storage is charged on the exact bytes held over time, per 100 MB (100,000,000 bytes), with no rounding.** A byte held for
+  part of a week is charged for that part; a level below 100 MB is charged its exact share. Each storage line's
+  `estimatedCredits` / `estimatedCreditsMilli` in `GET /v1/usage` uses the same computation as the charge. The rates are
+  monthly; the weekly charge covers only the time since the previous one (a week is 7/30 of the monthly rate).
+- **Storage prices.** Data held in the database (records, documents and identity, and the read-access log) is 10 credits per
+  100 MB a month. A search index is charged on what it stores: its vectors (semantic and hybrid) at 20 credits per GB a month
+  of vector bytes, reported on the new `search.indexStorageBytes.vectors` line, and its keyword text (text and hybrid) at 1
+  credit per 100 MB; the text of a semantic index is not charged. Version history is charged on each entry's real size, for
+  every type you create or change, on the two `history` lines. Payloads and document bodies are 1 credit per 100 MB.
+- **Version history is kept by default and billed on its real size.** Turning history off for a type stops new entries only; the
+  entries already kept are billed until your retention setting removes them, and an entry that is removed stops being billed. The
+  history of account-wide objects (users, keys, webhooks and account settings) is reported in the account and environment `history`
+  totals, not under any one context in `contexts`.
+- **New prices.** A record, document or identity write costs 20 credits per 1,000 writes. A read past your
+  plan's allowance is 1 credit per 100 reads; an edge cache hit still counts as a third of a read. An equality
+  index past the lookup budget adds 3 credits per 1,000 writes. A logged read (the read-access log) is 4 credits per 1,000
+  entries. A list, lookup or batch get that returns full payloads stored outside the table, past your read allowance, adds
+  2 milli-credits per 10 such items, up to 100 per call. Usage before the change keeps the price it was recorded at.
+- **Script execution: each execution is charged a flat fee.** Each execution (a trigger firing, `POST /v1/scripts/execute` or an agent script tool) is charged 10 milli-credits (1 credit per 100 executions) on top of its execution time; one that ends in an internal platform error is not charged. A record or identity write or delete, or a document update or delete, includes 350 ms of execution time. The usage report's `billableMillis` is `totalMillis - includedMillis`.
+- Usage recorded before the change still includes the old 200 ms baseline in `billableMillis`, so for that one month the figure can be up to 0.2 s higher per execution; charges are unaffected.
+- **The free plan** includes 250 credits a month, 10,000 reads and 1 GB of data out.
+- **Webhook delivery** waits 10 seconds for your endpoint's response.
+- **Search query prices.** A `TEXT` query is 25 credits per 1,000 queries. A `SEMANTIC` or `HYBRID` query is priced
+  by your index size: 30 credits per 1,000 queries under 100,000 vectors, 35 up to 1 million, 40 up to 2.5 million and 50
+  up to 5 million.
+- **Search is not a read.** `POST /v1/search` does not use your read allowance. Like a write, it is refused with `402` once you reach your monthly credit limit.
+- **Indexing is priced per item.** Indexing an item is 50, 75 or 100 credits per 1,000 items (text, semantic, hybrid) for its first 2,000 bytes of text, plus 1, 3 or 3 credits per 1,000 items for each further 1,000 bytes or part of them. A write that changes what the index holds pays it again, and so does a restore from archive; for records, the first write that changes a record's content after you change its schema pays once. Removing an item from the index, by delete or archive, is 25 credits per 1,000 items. A public copy of a record is indexed like the record, and pays the same indexing fee, on the account that owns the record, when it is first published and each time its search mode or its text changes.
+- **Turning on public search for a type with existing records is now charged.** Each record re-indexed so a public search can
+  filter it by publish time (when a type starts offering public search, or its public view changes between record and projection
+  mode) is charged once as an indexed write, the record write plus its indexing; a record that already carries its publish time is
+  not charged. The re-indexing stops at the monthly credit limit when overages are off (with overages on, at the limit the overage
+  budget sets), leaves the window not ready, and continues when the next billing period starts, or sooner when the schema is saved again. It was not
+  charged before.
+- **A string range bound that is empty or blank, holds a `*`, a control character such as a line break or whitespace other than a
+  plain space, or is the word `TO` (in any case) is refused with `400`.** This applies to `$gt`, `$gte`, `$lt` and `$lte` on `POST
+  /v1/search`, RAG and the other search routes; leave a side out for an open range.
+- **Concurrent script executions now depend on the plan.** In each environment (live and test) separately: Free 10, Starter 50,
+  Pro 200, Scale and Enterprise 500. Each is also bounded by a platform maximum; `limits.scriptExecutions` in `GET /v1/usage`
+  reports the limit in force and, except to a token confined to one app context, which bound set it. An execution started over the
+  limit is still refused with `429`, and its body names the limit; a `429` given because the limit could not be checked names
+  none. Concurrent trigger runs are unchanged.
+- **A trusted issuer with `restrictedToDomain` now yields to another account's registration of the same `(issuer, audience)` that has no `restrictedToDomain` and was approved, or verified with `POST /v1/auth/issuers/{issuerId}/verify` on 0.53.0 or later, and it receives sign-ins only while its domain is `VERIFIED`.** Creating, restricting or re-activating one is refused (`400`) in those cases. A domain with an active restricted issuer cannot be deleted (`409`).
+- **Export downloads are charged by the bytes each download serves, not when the download links are issued.** `GET /v1/admin/export/{id}` no longer charges the export's size as data-out at its first link mint; each download of a volume or of `manifest.json` counts the bytes it served against your data-out allowance, then 20 credits per GB past it, and a link that is never used adds nothing for the file. The export itself is still charged by size when it completes.
+- **Document downloads are charged by the bytes each fetch serves, not once when the link is issued.** `GET /v1/documents/{id}/download` is now metered as an ordinary read, without the file's size. Every fetch of the returned link (valid for 30 minutes, and usable more than once) counts the bytes it actually served, response headers included, against your data-out allowance, then 20 credits per GB past it: a ranged or interrupted fetch counts what it sent, and a link that is never fetched adds nothing for the file. The link's query now carries one more parameter; treat the URL as opaque. Before, the file's size was charged once, at issue, however many times the link was fetched. The usage report's `documents.downloads` line counts served bytes.
+- **`POST /v1/auth/token/assume` with a token whose user was deleted after the token was minted now returns `403`, not `409`.** The token is refused before `/assume` runs, as it is on every other route, because re-authenticating cannot restore a deleted user. The `409` still means the access profile or a role behind the token changed.
+- **Adding a `publicView` to a schema is refused when its `ownedBy` lists the dimension of a subject whose data was erased and an
+  existing record of the schema is owned by that subject.** The save is refused with `400`
+  `PUBLIC_VIEW_EXISTING_RECORDS_NOT_ELIGIBLE`, which counts those records as owned by a subject whose data was erased. This holds
+  at any time after a full-scope erasure (every context, the subject's identity deleted), for a user, an organisation, a client or
+  another namespace subject, and while any erasure of the subject is in progress; it does not hold after an erasure that covered
+  only some contexts or that failed.
+- **API reference: corrected descriptions; no behaviour change.** The download link of a file-backed document
+  (`GET /v1/documents/{id}/download`, and a document's `downloadUrl`) is described as a signed link whose fetches count toward your
+  data-out usage, and its example no longer shows a storage-provider query. The usage report's storage estimates say that storage
+  is billed each week for the bytes held over that week, and each storage line's `estimatedCredits` that it is the month's charge for
+  the bytes stored now. Issuing a publishable key says to revoke the older key first, because revoking a key also revokes every
+  older key of the app context. The documented `400` of a trusted issuer update lists every refusal, and a namespace update says
+  which partial membership declarations are refused.
+- The erasure request's `certificate` member (SDK type `ErasureCertificate`) is described as the result summary, so it is not
+  confused with the new `deletionCertificate`. Its shape and values are unchanged.
+- **A profile that composes roles through `roleIds` is checked against the scope-size limit when it is written**, as a role and an
+  inline profile already were: a composition over the limit is refused with `400`, naming the size, the limit and the roles, instead of
+  being discovered at sign-in. A self-signup policy on a trusted issuer whose roles compose over the limit is refused the same way when
+  the issuer is registered or updated. A write that changes nothing the size depends on (a status change, `identityOverrides`) is not
+  refused. A role edit is still checked against the role alone, so a profile can go over the limit when a role it composes grows.
+- **A refusal for the scope-size limit names it, with the measured size and the limit, wherever the caller may see it.** A scoped
+  API key whose profile is over the limit gets
+  `403` saying so (without the profile's roles), on the data API and on inference (`/v1/chat`, `/v1/rag`, document ask). An agent
+  run that uses the key ends as before: a tool call ends `CONTEXT_UNAVAILABLE` and the run fails `RUN_UNAVAILABLE`, or a model call is
+  refused and the run fails `CREDENTIAL_REVOKED`. A run reports codes only, so it does not show the size. A developer-portal token mint (`GET /developer/scoped-token`) for a team member whose
+  profile is over the limit now returns `409` naming the size, the limit and the roles, not `500`. A token exchange still answers the
+  uniform `403` `invalid_grant`.
+- **`identityProjection` on an access profile shows only the claim names its app context declares now.** A name removed from
+  `identityProjectionClaims` is left out of every read at once (the profile read, the roster, the principal lookup and the context
+  export), including for a member who never signs in again; it used to stay until that member's next sign-in. A declared name's value
+  still changes only at a sign-in.
+- **Replacing a document's text, or uploading a new file for it, writes a version-history entry** in `GET
+  /v1/documents/{id}/versions`. The entry says when the change was made and, like any other, who made it, except for a new file
+  whose upload link does not name its requester (a link created before this release, one created in the admin app by an account
+  owner who has no user record, or an upload in progress when this release was deployed): that entry says the uploader is not
+  known. After a new file the entry names the stored file the document now uses (`fileItemId`). It never holds the text or the
+  file. Upload, extraction and indexing status changes still write no entry.
+- **A record save that changes only what the platform maintains writes no version-history entry.** Before, every save of a record wrote
+  an entry in `GET /v1/records/{id}/versions`, including saves that changed only its indexing or storage status, `updatedAt` or its
+  schema version. Now an entry is written when a field of the record itself changes. Likewise a user's self-service erasure request
+  status writes no entry in `GET /v1/users/{id}/versions`. Entries already written are unchanged.
+
+### Fixed
+
+- **A search refused as incomplete is not charged.** When `requireComplete` is set on `POST /v1/search` or in the
+  `POST /v1/rag` search block and the call is refused because the results would be incomplete, the query is not charged.
+- **Changing a document's owner, scopes, folder, title, schema, external ID or a filterable field updates search even when its text is unchanged.**
+- **Two `POST /v1/app-contexts` for the same new `contextId` sent at the same time no longer fail.** One creates the app context (`201`,
+  `created: true`); the other now gets `200` with `created: false` and the stored app context, exactly as a create sent after it would,
+  instead of an error (`500`). Nothing from the second request's body is applied, except through `?upsert=true`.
+- **An erasure removes a folder together with its stored file-tree entry**, as `DELETE /v1/folders/{id}` does.
+- **A record-mode public read serves only the fields the type declares.** A public get, list or search response carries only the
+  stored fields that the schema declares, and never a sensitive or an asset field's stored value.
+- Deleting an app context no longer returns an error when one of its folders cannot be removed straight away; the deletion keeps
+  retrying until the folder is gone.
+
 ## 0.52.0 — 2026-12-06
 
 ### Breaking changes

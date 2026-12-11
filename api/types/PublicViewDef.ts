@@ -12,6 +12,7 @@ export interface PublicViewDef {
     fields?: string[] | undefined;
     /** Read-only, `projection` mode: changes whenever the public view changes. Ignored on requests. */
     publicViewVersion?: number | undefined;
+    windowState?: Vectros.PublicViewWindowStateDef | undefined;
     /** Ownership dimensions that own each record: `userId` or `scope:<namespace>` (an entity-backed namespace; at most two). Every record must carry a value for each, and a subject erasure of any of them deletes the record. */
     ownedBy?: string[] | undefined;
     publishWhen?: Vectros.PublishWhenDef | undefined;

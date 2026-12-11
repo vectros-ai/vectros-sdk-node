@@ -24,6 +24,6 @@ export interface ReadCalls {
     unitsRemaining?: (number | null) | undefined;
     /** Credits charged for public cache hits beyond the shared read allowance (rounded down) */
     edgeHitsOverageCredits?: number | undefined;
-    /** edgeHitsOverageCredits in milli-credit precision (exact): 2 milli-credits per 3 hits */
+    /** edgeHitsOverageCredits in milli-credit precision (exact): 10 milli-credits per 3 hits */
     edgeHitsOverageCreditsMilli?: number | undefined;
 }

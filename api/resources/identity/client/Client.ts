@@ -758,7 +758,7 @@ export class IdentityClient {
     }
 
     /**
-     * Updates the mutable fields (`entityBacked`, `defaultSchemaId`, `specificityRank`) of a registered namespace. The namespace name and its `contextId` (which row is selected) are both immutable. Requires a root API key. `org` and `client` are updatable like any other namespace — there is no reserved-built-in exception.
+     * Updates the mutable fields of a registered namespace: `entityBacked`, `defaultSchemaId`, `specificityRank`, and its membership declaration (`membershipRecordType`, `membershipTargetField`, `membershipContextId`, `membershipLevelField`, `membershipLevels`). A field absent from the request is left unchanged. Validation runs on the resulting declaration, so a request that supplies only `membershipLevels` is accepted when the registration already declares the other membership fields, and one that would leave `membershipRecordType` or `membershipTargetField` set without the other, or, on a tenant-wide namespace, any of `membershipRecordType`, `membershipTargetField` and `membershipContextId` set without all three, is refused. The namespace name and its `contextId` (which row is selected) are both immutable. Requires a root API key. `org` and `client` are updatable like any other namespace — there is no reserved-built-in exception.
      *
      * @param {Vectros.UpdateNamespaceRequest} request
      * @param {IdentityClient.RequestOptions} requestOptions - Request-specific configuration.

@@ -3,14 +3,14 @@
 import type * as Vectros from "../index.js";
 
 /**
- * Completion certificate for an erasure request: which contexts were swept, the per-context deletion counts, whether the identity was kept, and reports of references and shared rows that were detected but not cascaded.
+ * Result summary for an erasure request: which contexts were swept, the per-context deletion counts, whether the identity was kept, and reports of references and shared rows that were detected but not cascaded. The deletion certificate to keep as evidence is the separate `deletionCertificate` member of the response.
  */
 export interface ErasureCertificate {
     /** The contexts that were actually swept. When you omit or leave the request's context scope empty, this lists every context of your account, whether or not the subject held data in it. Any context not listed here was not erased. */
     contextsSwept?: string[] | undefined;
     /** Deletion counts broken down per context, one entry for each context that was swept. */
     perContext?: Vectros.ErasureContextResult[] | undefined;
-    /** Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted). Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change records it does not solely own, so nothing is repaired for you. */
+    /** Number of rows that referenced the erased subject through a reverse-indexed `reference` field, counted before the erasure ran (including any such rows that the same request then deleted); it can include a row that references another subject of a different type holding the same value. Reverse indexing is a schema setting the public API does not offer, so this is 0 for schemas created through it; a plain `reference` field, or an id copied into a text field, is not counted. This is a report for your own diagnosis: erasure does not change records it does not solely own, so nothing is repaired for you. */
     danglingReferences?: number | undefined;
     /** Number of rows the subject owned together with another owner scope or principal. These are kept and counted here, not erased: erasure removes only rows the subject solely owns. */
     sharedRowsSkipped?: number | undefined;

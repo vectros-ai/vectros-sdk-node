@@ -3,12 +3,12 @@
 import type * as Vectros from "../index.js";
 
 /**
- * Job handle and result for an asynchronous erasure request. While the job runs this carries its status; once it completes it also carries a certificate recording what the request swept and deleted.
+ * Job handle and result for an asynchronous erasure request. While the job runs this carries its status; once it completes it also carries a result summary (`certificate`) of what the request swept and deleted, and its deletion certificate (`deletionCertificate`).
  */
 export interface ErasureRequestResponse {
-    /** Opaque identifier for the erasure request. Pass this to `GET /v1/erasure-requests/{id}` to poll for status and, once complete, the certificate. */
+    /** Opaque identifier for the erasure request. Pass this to `GET /v1/erasure-requests/{id}` to poll for status and, once complete, the result. */
     requestId?: string | undefined;
-    /** Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (the certificate is populated) or `failed` (see `failureReason`). */
+    /** Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (`certificate` and `deletionCertificate` are populated) or `failed` (see `failureReason`). */
     status?: ErasureRequestResponse.Status | undefined;
     /** The kind of subject that was erased (`user`, or an ownership namespace such as `org` or `client`), echoed back from your request. */
     subjectType?: string | undefined;
@@ -23,10 +23,12 @@ export interface ErasureRequestResponse {
     /** A stable code for the kind of failure, when there is one. `cancelled`: an account deletion the user requested from an app ended before it started, and nothing was erased; do not resubmit it automatically. Absent otherwise. */
     failureCode?: ErasureRequestResponse.FailureCode | undefined;
     certificate?: Vectros.ErasureCertificate | undefined;
+    /** The deletion certificate of this erasure. Present once the request has completed; absent on requests that completed before deletion certificates existed. It lists identifiers, times and counts only, never the erased content. Keep a copy as your evidence of the deletion; its `fingerprint` lets you check that your copy is unchanged. */
+    deletionCertificate?: Vectros.DeletionCertificate | undefined;
 }
 
 export namespace ErasureRequestResponse {
-    /** Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (the certificate is populated) or `failed` (see `failureReason`). */
+    /** Current status of the job. `accepted` immediately after submission, then `processing` while the erasure runs, then either `completed` (`certificate` and `deletionCertificate` are populated) or `failed` (see `failureReason`). */
     export const Status = {
         Accepted: "accepted",
         Processing: "processing",

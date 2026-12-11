@@ -6,8 +6,8 @@
 export interface StorageEntry {
     /** Bytes stored */
     bytes?: number | undefined;
-    /** Estimated credits this period for this storage (final billing at cycle end) */
+    /** The month's charge for the bytes stored now, held for the whole month, in whole credits (rounded down from `estimatedCreditsMilli`). Storage is billed each week, for the bytes held over that week. */
     estimatedCredits?: number | undefined;
-    /** estimatedCredits in milli-credit precision (1 credit = 1000 milli-credits). Storage is priced in whole credits per 100 MB, so this equals estimatedCredits * 1000. */
+    /** estimatedCredits in milli-credit precision (1 credit = 1000 milli-credits). The month's charge for the bytes stored now, held for the whole month; the charge itself follows the bytes held over time, per 100 MB (100,000,000 bytes). estimatedCredits is this rounded down. */
     estimatedCreditsMilli?: number | undefined;
 }

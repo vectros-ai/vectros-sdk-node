@@ -5,7 +5,7 @@
  *     {}
  */
 export interface ExportRequest {
-    /** What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501. */
+    /** What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` exports one person's data, for example to answer an access request: the person named by `subjectType` and `subjectId` or `externalId`. */
     scope?: ExportRequest.Scope;
     /** The kind of subject to export: `user` for a person, or an entity-backed namespace such as `org` or `client`, including one you have defined. A namespace with no entities (a plain label) cannot be a subject. Required only when `scope` is `subject`. */
     subjectType?: string;
@@ -13,7 +13,7 @@ export interface ExportRequest {
     subjectId?: string;
     /** Your own externalId for the subject, as an alternative to `subjectId` (only when `scope` is `subject`). Provide exactly one of `subjectId` or `externalId`. */
     externalId?: string;
-    /** The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400. */
+    /** The contexts to export. Omit it to export every context in the API key's environment and its tenant-wide data (users, namespaces, identity providers). With a list, only those contexts are exported (a context export, or for `scope: subject`, the person's data in those contexts). Each context is reported separately in the manifest; every id must name one of your contexts. An empty list, or a list of more than 100 contexts, is refused with 400. */
     contextScope?: string[];
     /** Serialization format of the export payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. The manifest carries a `formatVersion` so you can parse the payload in a forward-compatible way. */
     format?: ExportRequest.Format;
@@ -24,7 +24,7 @@ export interface ExportRequest {
 }
 
 export namespace ExportRequest {
-    /** What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` (a single end-subject's data, for example to answer a one-person access request) is not available yet and will be supported in a later release; until then it answers 501. */
+    /** What to export. `tenant` (the default) exports the data of the API key's environment (live or test): every context in it and its tenant-wide rows, or only the contexts listed in `contextScope`. `subject` exports one person's data, for example to answer an access request: the person named by `subjectType` and `subjectId` or `externalId`. */
     export const Scope = {
         Tenant: "tenant",
         Subject: "subject",

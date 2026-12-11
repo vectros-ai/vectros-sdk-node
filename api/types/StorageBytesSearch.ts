@@ -9,5 +9,6 @@ export interface StorageBytesSearch {
     text?: Vectros.StorageEntry | undefined;
     semantic?: Vectros.StorageEntry | undefined;
     hybrid?: Vectros.StorageEntry | undefined;
+    vectors?: Vectros.StorageEntry | undefined;
     parentChunks?: Vectros.StorageEntry | undefined;
 }

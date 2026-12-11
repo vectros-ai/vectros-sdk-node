@@ -14,6 +14,6 @@ export interface PublicRecordResponse {
     publishedAt?: string | undefined;
     /** How precisely each location in `fields` is public: `"exact"` for the location as stored, or a number of metres, meaning the value is the centre of a grid cell at least that many metres on a side that contains the real location, not the location itself. Set only for a type whose public view lists its public fields (`projection`); a type that makes every field public serves each location as stored and omits it. */
     geoPrecision?: Record<string, unknown> | undefined;
-    /** Search results only, when the search was sent with `near.lat`, `near.lon` and `near.radius`: the great-circle distance in metres, to 0.1 m, from the search centre (rounded to 3 decimal places) to the record's public location. Where `geoPrecision` gives that location a cell size, the distance is to the public cell centre, not to the real location, and the radius is applied to the cell centre too. */
+    /** Search results only, when the search was sent with `near.lat`, `near.lon` and `near.radius`: the great-circle distance in metres, to 0.1 m, from the search centre (rounded to 3 decimal places) to the record's public location. Where `geoPrecision` gives that location a cell size, the distance is to the public cell centre, not to the real location, and the radius is applied to the cell centre too. Absent on a record with no location, which a search with `unlocated=include` keeps. */
     distanceMeters?: number | undefined;
 }

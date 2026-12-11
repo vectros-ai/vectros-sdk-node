@@ -3,12 +3,12 @@
 import type * as Vectros from "../index.js";
 
 /**
- * PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the audit rate. `rows` counts logged reads and is reported for information; logged-read writes are not currently charged.
+ * PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the primary rate. `rows` counts logged reads and `rowCredits` is what they were charged.
  */
 export interface ReadAccessSection {
     storageBytes?: Vectros.StorageEntry | undefined;
-    /** Number of logged reads (one per emitted access record) this period. Not currently charged. */
+    /** Number of logged reads (one per emitted access record) this period. */
     rows?: number | undefined;
-    /** Currently 0: logged-read writes are not charged. */
+    /** Milli-credits charged for logged reads this period: 4 for each logged read, also on the `credits.breakdown.readAccessLog` line. A data export's log entry is not charged. */
     rowCredits?: number | undefined;
 }

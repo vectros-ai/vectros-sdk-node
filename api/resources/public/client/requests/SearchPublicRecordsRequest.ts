@@ -20,7 +20,7 @@ export interface SearchPublicRecordsRequest {
     k: string;
     /** The record type to search. */
     type: string;
-    /** The text to search for, at most 256 characters. Required, except with `near.*`, a filter, `publishedAfter`/`publishedBefore` or `sortBy`: with `near.*`, leave it out to list the records near a place, nearest first; with at least one `filter.<field>` or publish-time bound, leave it out to list the records that match; with `sortBy` and neither, leave it out to list the type's records in that field's order. */
+    /** The text to search for, at most 512 characters and 32 words (a word is a run of letters and digits: any other character, `.` and `_` included, separates words). Required, except with `near.*`, a filter, `publishedAfter`/`publishedBefore` or `sortBy`: with `near.*`, leave it out to list the records near a place, nearest first; with at least one `filter.<field>` or publish-time bound, leave it out to list the records that match; with `sortBy` and neither, leave it out to list the type's records in that field's order. */
     q?: string;
     /** `text`, `semantic` or `hybrid`: one of the modes the type offers. Defaults to the first one it offers that the account allows. With `sortBy` it is `text`. */
     mode?: string;
@@ -52,4 +52,6 @@ export interface SearchPublicRecordsRequest {
     "near.lon"?: string;
     /** The search radius in whole metres, 1 to 200000. Send with `near.lat` and `near.lon`. */
     "near.radius"?: number;
+    /** `include` keeps the records with no location in a search near a place, beside those within the radius. Send with `near.lat`, `near.lon`, `near.radius` and a `q`; with no `q` it is refused. */
+    unlocated?: Vectros.SearchPublicRecordsRequestUnlocated;
 }

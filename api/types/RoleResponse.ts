@@ -22,6 +22,7 @@ export interface RoleResponse {
     scopes?: Vectros.ScopeClause[] | undefined;
     /** Which values, per `scope:<namespace>`, a holder of this role may assume via `POST /v1/auth/token/assume`. Absent when the role grants no assumption of anything (the common case). */
     assumable?: Record<string, unknown> | undefined;
+    scopeSize?: Vectros.ScopeSizeResponse | undefined;
     /** When the role was created, as an ISO-8601 UTC timestamp. */
     createdAt?: string | undefined;
     /** When the role was last modified, as an ISO-8601 UTC timestamp. */

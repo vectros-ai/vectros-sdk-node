@@ -14,6 +14,7 @@ export interface UsageReportResponse {
     records?: Vectros.RecordsSection | undefined;
     readAccess?: Vectros.ReadAccessSection | undefined;
     identity?: Vectros.IdentitySection | undefined;
+    history?: Vectros.HistorySection | undefined;
     inference?: Vectros.InferenceSection | undefined;
     reads?: Vectros.ReadsSection | undefined;
     execution?: Vectros.ExecutionSection | undefined;
