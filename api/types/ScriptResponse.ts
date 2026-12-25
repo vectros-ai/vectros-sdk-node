@@ -10,9 +10,9 @@ export interface ScriptResponse {
     name?: string | undefined;
     /** The auto-incrementing version number for this name, server-computed at push time. The first version pushed for a name is 1. */
     scriptVersion?: number | undefined;
-    /** The script's source text. On a by-id GET this is always the full text. On a list response (GET /v1/scripts) it is omitted by default — see `sourceOmitted` — because scripts are immutable per version and a version-history listing can otherwise carry every version's complete source at once. Pass `?includeSource=true` to a list call to get it back inline (at the cost of the same per-row weight a by-id GET pays). */
+    /** The script's source text. On a by-id GET this is always the full text. On a list response (GET /v1/scripts) and on GET /v1/scripts/latest it is omitted by default — see `sourceOmitted`; a version-history listing can otherwise carry every version's complete source at once. Pass `?includeSource=true` to get it back inline (at the cost of the same per-row weight a by-id GET pays). */
     source?: string | undefined;
-    /** True when THIS response omitted `source` because it came from a list call (GET /v1/scripts) without `?includeSource=true` — fetch the full source with a by-id GET or `?includeSource=true`. Null (omitted from the response) on a by-id GET or a create response, which return the full source unconditionally — same convention as a document's `payloadPartial`. Unlike that field, this is never a PARTIAL value: `source` is either the complete text or entirely absent, never truncated. */
+    /** True when THIS response omitted `source` because it came from GET /v1/scripts or GET /v1/scripts/latest without `?includeSource=true` — fetch the full source with a by-id GET or `?includeSource=true`. Null (omitted from the response) on a by-id GET or a create response, which return the full source unconditionally — same convention as a document's `payloadPartial`. Unlike that field, this is never a PARTIAL value: `source` is either the complete text or entirely absent, never truncated. */
     sourceOmitted?: boolean | undefined;
     /** Free-text description of the input shape this script expects, or null if not supplied. */
     declaredInputContract?: string | undefined;
@@ -22,8 +22,10 @@ export interface ScriptResponse {
     optInOperations?: string[] | undefined;
     /** The seal of this script version: a SHA-256 over its source, its declared operations and its input schema. A record schema's `writePolicy` admits a script version by this value. Null when the version cannot be sealed, and a null seal is admitted by no write policy. */
     seal?: string | undefined;
-    /** The name of the blueprint that provisions this script, or null if it is unmanaged (hand-authored, or pushed before this field existed and never re-pushed). A later push of this name inherits it forward automatically when the push omits the field — see `ScriptRequest.provisionedBy` for the full mechanism, including why this is a live comparison against the current latest version rather than a value fixed for the name's whole history. */
+    /** The name of the blueprint that provisions this script, or null if it is unmanaged (pushed without a blueprint name). A later push of this name inherits it forward automatically when the push omits the field — see `ScriptRequest.provisionedBy` for the full mechanism, including why this is a live comparison against the current latest version rather than a value fixed for the name's whole history. */
     provisionedBy?: string | undefined;
+    /** The API version this script version runs in, as `YYYY-MM-DD`. The responses its `vectros.*` calls receive use this version's shapes, whoever starts the run. Set when the version is pushed, from the `Vectros-Version` header, else the calling credential's pinned version, else the oldest supported version, and never changed. If that version is retired, runs use the oldest supported version and this field shows it. */
+    wireVersion?: string | undefined;
     /** When this script version was created, as an ISO-8601 UTC timestamp. */
     createdAt?: string | undefined;
     /** When this script version was last modified, as an ISO-8601 UTC timestamp. Scripts are immutable per version, so this is always equal to createdAt. */

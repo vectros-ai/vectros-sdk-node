@@ -9,11 +9,13 @@ export interface PublicRecordResponse {
     /** The record type. */
     type?: string | undefined;
     /** The record's public fields. */
-    fields?: Record<string, Record<string, unknown>> | undefined;
+    fields?: Record<string, unknown> | undefined;
     /** When the record was first published (ISO-8601). For a type whose public view is in record mode, when the record was created. For a projection type, when its current public copy was first written: it stays the same while the record stays published, and a record published again after being unpublished gets a new value. Search by it with `publishedAfter` and `publishedBefore`. */
     publishedAt?: string | undefined;
     /** How precisely each location in `fields` is public: `"exact"` for the location as stored, or a number of metres, meaning the value is the centre of a grid cell at least that many metres on a side that contains the real location, not the location itself. Set only for a type whose public view lists its public fields (`projection`); a type that makes every field public serves each location as stored and omits it. */
     geoPrecision?: Record<string, unknown> | undefined;
     /** Search results only, when the search was sent with `near.lat`, `near.lon` and `near.radius`: the great-circle distance in metres, to 0.1 m, from the search centre (rounded to 3 decimal places) to the record's public location. Where `geoPrecision` gives that location a cell size, the distance is to the public cell centre, not to the real location, and the radius is applied to the cell centre too. Absent on a record with no location, which a search with `unlocated=include` keeps. */
     distanceMeters?: number | undefined;
+    /** Search results only, when the search was sent with `highlight=true`: where the words of `q` appear in the record's public text fields. Each key is a searchable field of `fields` whose value is a string; its value lists the matched words as `[start, end]` pairs, in order, where `start` is the offset of the word's first character and `end` the offset just after its last, in UTF-16 code units of the value as served. A word is matched the way this search matched it: with the same `textMode`, `stopwords` and `stemming`, so in a `text` search `invoice` also marks `invoices` unless the type indexes without stemming or `stemming=false`. A field with no match is left out, and at most 50 words are given per field. Only the first 65,536 UTF-16 code units of a field are marked. At most 262,144 UTF-16 code units of a record are scanned, its fields in the order served. An empty object means no public text field matched, for example a `hybrid` result found by meaning only. */
+    highlights?: Record<string, number[][]> | undefined;
 }

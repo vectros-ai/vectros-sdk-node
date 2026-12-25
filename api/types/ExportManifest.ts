@@ -6,8 +6,8 @@
 export interface ExportManifest {
     /** Schema version of the manifest and payload, for forward-compatible parsing. It is bumped whenever the exported row schema changes, so branch your parsing logic on this value. */
     formatVersion?: string | undefined;
-    /** Serialization format of the payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. */
-    format?: ExportManifest.Format | undefined;
+    /** Serialization format of the payload: `ndjson` (newline-delimited JSON, one row per line). */
+    format?: string | undefined;
     /** Total uncompressed size of the export payload, in bytes. */
     sizeBytes?: number | undefined;
     /** The context ids included in this export. */
@@ -40,14 +40,10 @@ export interface ExportManifest {
     totalFiles?: number | undefined;
     /** How many exported records and documents have a payload stored outside the table (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge. */
     externalizedPayloads?: number | undefined;
+    /** For a subject export only: how many of the person's records, documents, folders and references were left out because their schema, or for untyped documents and folders their app context, is excluded from person-level exports. `manifest.json` names each schema with its count. 0 when the request set `includeExcludedFromPersonExport`. */
+    rowsExcludedFromPersonExport?: number | undefined;
+    /** For a subject export only: true when the request set `includeExcludedFromPersonExport`, so data excluded from person-level exports was exported anyway. */
+    includedExcludedFromPersonExport?: boolean | undefined;
     /** The SHA-256 of `manifest.json`, hex. */
     manifestSha256?: string | undefined;
-}
-
-export namespace ExportManifest {
-    /** Serialization format of the payload. NDJSON (newline-delimited JSON, one row per line) is the only supported format. */
-    export const Format = {
-        Ndjson: "ndjson",
-    } as const;
-    export type Format = (typeof Format)[keyof typeof Format];
 }

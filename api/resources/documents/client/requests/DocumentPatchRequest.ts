@@ -10,11 +10,11 @@ export interface DocumentPatchRequest {
     id: string;
     /** Human-readable document title. Omit to leave the existing title unchanged. */
     title?: string;
-    /** Raw text content. Supply it to re-ingest and replace the stored text; omit it to leave the existing text unchanged. */
+    /** Raw text content. Supply it to re-ingest and replace the stored text; omit it to leave the existing text unchanged. Refused with `400` on a document created by file upload. */
     text?: string;
     /** ID of the folder to place this document in. Omit to leave unchanged. */
     folderId?: string;
-    /** The document's structured data, as a flat key/value object. Deep-merged into the existing payload: keys you send overwrite existing values, a key set to `null` is deleted, and keys you omit are preserved. Omit the field entirely to leave the payload unchanged. */
+    /** The document's structured data, as a flat key/value object. Deep-merged into the existing payload: keys you send overwrite existing values, a key set to `null` is deleted, and keys you omit are preserved. Omit the field entirely to leave the payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`. */
     payload?: Record<string, unknown>;
     /** ID of a record schema to bind this document to. Omit to leave unchanged. */
     schemaId?: string;

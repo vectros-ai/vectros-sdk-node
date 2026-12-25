@@ -5,17 +5,7 @@
  */
 export interface PublicViewWindowStateDef {
     /** `ready`: a public search can take `publishedAfter` and `publishedBefore`. `preparing`: the type's existing records are being re-indexed with their publish time in the background; until it finishes such a search answers `400` `PUBLIC_SEARCH_WINDOW_NOT_READY`. `unavailable`: it is not being prepared now; saving the schema starts the preparation again, and one stopped at the account's monthly credit limit (`stoppedAtLimit`) also continues when the next billing period starts. */
-    status?: PublicViewWindowStateDef.Status | undefined;
+    status?: string | undefined;
     /** `true` when the status is `unavailable` because re-indexing stopped at the account's monthly credit limit (or, with overages on, at the limit the overage budget sets). It continues when the next billing period starts, or sooner when the schema is saved once there is room under the limit. Absent otherwise. */
     stoppedAtLimit?: boolean | undefined;
-}
-
-export namespace PublicViewWindowStateDef {
-    /** `ready`: a public search can take `publishedAfter` and `publishedBefore`. `preparing`: the type's existing records are being re-indexed with their publish time in the background; until it finishes such a search answers `400` `PUBLIC_SEARCH_WINDOW_NOT_READY`. `unavailable`: it is not being prepared now; saving the schema starts the preparation again, and one stopped at the account's monthly credit limit (`stoppedAtLimit`) also continues when the next billing period starts. */
-    export const Status = {
-        Ready: "ready",
-        Preparing: "preparing",
-        Unavailable: "unavailable",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
 }

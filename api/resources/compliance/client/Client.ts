@@ -4,6 +4,7 @@ import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClie
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
 import { mergeHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
+import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../errors/index.js";
 import * as Vectros from "../../../index.js";
@@ -15,7 +16,7 @@ export declare namespace ComplianceClient {
 }
 
 /**
- * Subject-data lifecycle — erasure requests; data export is reserved
+ * Erase or export one person's data, and export your account's data
  */
 export class ComplianceClient {
     protected readonly _options: NormalizedClientOptionsWithAuth<ComplianceClient.Options>;
@@ -25,7 +26,7 @@ export class ComplianceClient {
     }
 
     /**
-     * Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. Rows co-owned with another owner scope or principal are kept; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+     * Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
      *
      * @param {Vectros.ErasureRequest} request
      * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -33,8 +34,11 @@ export class ComplianceClient {
      * @throws {@link Vectros.BadRequestError}
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.createErasureRequest({
@@ -69,9 +73,9 @@ export class ComplianceClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -88,6 +92,8 @@ export class ComplianceClient {
                     throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
                 case 403:
                     throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 409:
+                    throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
                 case 429:
                     throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
                 case 503:
@@ -114,6 +120,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.getErasureRequest({
@@ -142,7 +150,7 @@ export class ComplianceClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/erasure-requests/${core.url.encodePathParam(id)}`,
+                `v1/erasure-requests/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -180,7 +188,7 @@ export class ComplianceClient {
     }
 
     /**
-     * Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Requires a root API key; a scoped credential is rejected with 403.
+     * Starts an asynchronous export of one environment's data, that of the API key's tenant (live or test; export each separately): every app context in it and its tenant-wide data (users, identity namespaces and entities, identity providers), or only the contexts you list in `contextScope`. Rows are written as gzipped NDJSON in the shape the API returns them, with your uploaded files and the text of documents created from text, in tar volumes, plus a `manifest.json` listing every file with its SHA-256. Version history is not exported. Sensitive field values are masked unless you set `revealSensitive`; an export that reveals them is recorded in the read-access log. Poll `GET /v1/admin/export/{id}` for the result. An export is not a point-in-time copy: rows written while it runs may or may not be in it. Exports are charged by size when they complete, and each download of a volume or the manifest as data-out, by the bytes it served. One tenant or context export runs at a time in each environment, and one subject export at a time per person; each kind has its own daily number for each environment, and every export a size limit, set by your plan; an export still running 2 days after it was accepted fails. With `scope: subject` it exports one person's data: every record, document and folder whose `userId` or `scopes` name the person, including rows they share with others, in every context or the ones you list, plus their identity row, a user's access profiles, and the ids of the rows that reference them. Configuration is not in a subject export. A person named only inside a field's value, not in `userId` or `scopes`, is not found. Optionally, `includeTypes` limits an export to the records and documents of the named record types; leave it out to export every type. Requires a root API key; a scoped credential is rejected with 403.
      *
      * @param {Vectros.ExportRequest} request
      * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -191,6 +199,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.createExport()
@@ -223,7 +233,7 @@ export class ComplianceClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -270,6 +280,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.getExport({
@@ -298,7 +310,7 @@ export class ComplianceClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/admin/export/${core.url.encodePathParam(id)}`,
+                `v1/admin/export/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -348,6 +360,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.cancelSelfErasure({
@@ -379,14 +393,14 @@ export class ComplianceClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/me/erasure/${core.url.encodePathParam(id)}/cancel`,
+                `v1/me/erasure/${core.url.encodePathParam(id, errors.VectrosError)}/cancel`,
             ),
             method: "POST",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -434,6 +448,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.getPendingSelfErasure()
@@ -506,6 +522,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.requestSelfErasure({
@@ -540,9 +558,9 @@ export class ComplianceClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -587,6 +605,8 @@ export class ComplianceClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.compliance.getSelfErasure({
@@ -615,7 +635,7 @@ export class ComplianceClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/me/erasure/${core.url.encodePathParam(id)}`,
+                `v1/me/erasure/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -650,5 +670,330 @@ export class ComplianceClient {
         }
 
         return handleNonStatusCodeError(_response.error, _response.rawResponse, "GET", "/v1/me/erasure/{id}");
+    }
+
+    /**
+     * Returns links to the signed-in user's completed data export in this app: the manifest and each archive volume, valid for 5 minutes. Like starting the export, downloading it needs a fresh ID token proving the user just signed in (not the one that started the export), so an export cannot be collected with an API key alone; each download request needs its own. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+     *
+     * @param {Vectros.DownloadSelfExportRequest} request
+     * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.BadRequestError}
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ConflictError}
+     * @throws {@link Vectros.TooManyRequestsError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.compliance.downloadSelfExport({
+     *         id: "exp_550e8400e29b41d4a716446655440000",
+     *         body: {
+     *             idToken: "eyJhbGciOiJSUzI1NiIsImtpZCI6IjEifQ.eyJzdWIiOiJ1c2VyIn0.c2ln"
+     *         }
+     *     })
+     */
+    public downloadSelfExport(
+        request: Vectros.DownloadSelfExportRequest,
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SelfExportResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__downloadSelfExport(request, requestOptions));
+    }
+
+    private async __downloadSelfExport(
+        request: Vectros.DownloadSelfExportRequest,
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SelfExportResponse>> {
+        const { id, body: _body } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/me/export/${core.url.encodePathParam(id, errors.VectrosError)}/download`,
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SelfExportResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new Vectros.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 409:
+                    throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                case 429:
+                    throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "POST", "/v1/me/export/{id}/download");
+    }
+
+    /**
+     * Returns the signed-in user's most recent data export in this app, in any status, so the app can show its progress and offer the download. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+     *
+     * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.compliance.getLatestSelfExport()
+     */
+    public getLatestSelfExport(
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SelfExportResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__getLatestSelfExport(requestOptions));
+    }
+
+    private async __getLatestSelfExport(
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SelfExportResponse>> {
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                "v1/me/export",
+            ),
+            method: "GET",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SelfExportResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "GET", "/v1/me/export");
+    }
+
+    /**
+     * Starts an export of the signed-in user's own data in this app: the records, documents and folders that deleting their account would remove from this app context, their profile and their access to this app. Data that account deletion would keep because it also belongs to someone else, and data the app leaves out of a person's export, is not included; the export then says that some data was withheld. Sensitive fields are included unless the app masks them (`selfExportMasksSensitive`). When the export is ready, the user is emailed at the verified email in the ID token, unless the app turned the email off (`selfExportReadyEmail: false` on the app context, or `readyEmail: false` in this request where the app context allows it; `readyNotice` `turned_off`); when the token carries no email, none is sent (`readyNotice` `no_address`). Without an email the app polls `GET /v1/me/export`. The user downloads it with `POST /v1/me/export/{id}/download` within 24 hours. One export per user per app every 24 hours. Requires the user's own scoped token, a fresh ID token proving they just signed in, and exporting turned on for this app (`allowSelfExport` on the app context). Optionally, `includeTypes` limits the export to the user's records and documents of the named types; folders and documents without a type are then left out. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+     *
+     * @param {Vectros.SelfExportRequest} request
+     * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.BadRequestError}
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.ConflictError}
+     * @throws {@link Vectros.TooManyRequestsError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.compliance.requestSelfExport({
+     *         idToken: "eyJhbGciOiJSUzI1NiIsImtpZCI6IjEifQ.eyJzdWIiOiJ1c2VyIn0.c2ln"
+     *     })
+     */
+    public requestSelfExport(
+        request: Vectros.SelfExportRequest,
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SelfExportResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__requestSelfExport(request, requestOptions));
+    }
+
+    private async __requestSelfExport(
+        request: Vectros.SelfExportRequest,
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SelfExportResponse>> {
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                "v1/me/export",
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: 0,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SelfExportResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new Vectros.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 409:
+                    throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                case 429:
+                    throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "POST", "/v1/me/export");
+    }
+
+    /**
+     * Returns one of the signed-in user's own data exports in this app, in any status. Carries no download links. Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token.
+     *
+     * @param {Vectros.GetSelfExportRequest} request
+     * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.compliance.getSelfExport({
+     *         id: "exp_550e8400e29b41d4a716446655440000"
+     *     })
+     */
+    public getSelfExport(
+        request: Vectros.GetSelfExportRequest,
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SelfExportResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__getSelfExport(request, requestOptions));
+    }
+
+    private async __getSelfExport(
+        request: Vectros.GetSelfExportRequest,
+        requestOptions?: ComplianceClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SelfExportResponse>> {
+        const { id } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/me/export/${core.url.encodePathParam(id, errors.VectrosError)}`,
+            ),
+            method: "GET",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SelfExportResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "GET", "/v1/me/export/{id}");
     }
 }

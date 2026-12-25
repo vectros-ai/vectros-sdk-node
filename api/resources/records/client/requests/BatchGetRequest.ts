@@ -2,9 +2,11 @@
 
 /**
  * @example
- *     {}
+ *     {
+ *         ids: ["550e8400-e29b-41d4-a716-446655440000"]
+ *     }
  */
 export interface BatchGetRequest {
-    /** The record ids to fetch (maximum 100). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists. */
-    ids?: string[];
+    /** The record ids to fetch (required; maximum 100; an empty list returns none). Any id you cannot access — nonexistent or outside your account or token scope — is silently omitted from the response, so a missing id never reveals whether that record exists. */
+    ids: string[];
 }

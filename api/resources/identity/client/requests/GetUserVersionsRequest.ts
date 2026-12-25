@@ -9,6 +9,6 @@
 export interface GetUserVersionsRequest {
     /** The Vectros-assigned UUID of the user. */
     id: string;
-    /** Pagination cursor. Pass the ID of the last version from the previous page to fetch the next page. */
+    /** Pagination cursor. Pass the `nextCursor` value returned by the previous page to fetch the next page; omit it to start from the most recent versions. */
     startFrom?: string;
 }

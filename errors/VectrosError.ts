@@ -28,7 +28,7 @@ export class VectrosError extends Error {
             Error.captureStackTrace(this, this.constructor);
         }
 
-        this.name = this.constructor.name;
+        this.name = "VectrosError";
         this.statusCode = statusCode;
         this.body = body;
         this.rawResponse = rawResponse;
@@ -36,6 +36,8 @@ export class VectrosError extends Error {
             this.cause = cause;
         }
     }
+
+    // The request id, when the response carries one, is in `rawResponse.headers`.
 }
 
 function buildMessage({

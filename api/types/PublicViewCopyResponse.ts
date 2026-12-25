@@ -15,7 +15,7 @@ export interface PublicViewCopyResponse {
     /** When the copy was last written (epoch milliseconds). */
     publishedAt?: number | undefined;
     /** The public fields and their values as served: only the fields the type's `publicView.fields` lists now. */
-    fields?: Record<string, Record<string, unknown>> | undefined;
+    fields?: Record<string, unknown> | undefined;
     /** The precision each `geo` field in `fields` is public at, from the type's `publicView.geoPrecision`: `"exact"`, or the minimum size in metres of the grid cell whose centre `fields` holds. Omitted when no `geo` field is public. */
     geoPrecision?: Record<string, unknown> | undefined;
 }

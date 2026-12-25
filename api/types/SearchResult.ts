@@ -6,9 +6,9 @@
 export interface SearchResult {
     /** The ID of the source document or record this chunk belongs to. Use it with `GET /v1/documents/{id}` or `GET /v1/records/{id}` (depending on `sourceType`) to retrieve the full item. */
     documentId?: string | undefined;
-    /** The `externalId` you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when the source item was indexed before this field existed and hasn't been updated or reindexed since. */
+    /** The `externalId` you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when its search entry does not hold it yet; updating or reindexing the item adds it. */
     externalId?: string | undefined;
-    /** The primary sort key — a higher value means a more relevant result — but its SCALE depends on `mode`. In HYBRID mode this is a Reciprocal Rank Fusion (RRF) value: 1/(60+rank) per leg the result appears in, summed across legs, so it is small and tightly clustered (a hit ranked top on one leg scores ~0.016; ranked top on both, ~0.033) and is NOT a 0-1 confidence — don't threshold against it as one. In TEXT- or SEMANTIC-only mode, this is that engine's own native score (roughly a 0-1 cosine similarity for SEMANTIC) on a genuinely different scale — never compare scores across modes. */
+    /** The primary sort key — a higher value means a more relevant result — but its SCALE depends on `mode`. In HYBRID mode this is a Reciprocal Rank Fusion (RRF) value: 1/(60+rank) per leg the result appears in, summed across legs, so it is small and tightly clustered (a hit ranked top on one leg scores ~0.016; ranked top on both, ~0.033) and is NOT a 0-1 confidence — don't threshold against it as one. In SEMANTIC mode it is roughly a 0-1 cosine similarity. In TEXT mode it is derived from the result's rank, the same value as `textScore`. Never compare scores across modes. */
     score?: number | undefined;
     /** The keyword (BM25) relevance component of the score. Non-zero in HYBRID mode when the keyword engine contributes to the match. In TEXT mode this is a rank-derived value reflecting the result's relative position, not a raw BM25 magnitude — treat it as meaningful for ordering within this response, not as a score comparable across requests or against other modes. */
     textScore?: number | undefined;
@@ -21,20 +21,11 @@ export interface SearchResult {
     /** A short excerpt with the matched query terms highlighted. Suitable for display in a search results UI. */
     snippet?: string | undefined;
     /** Indicates what kind of source item this result came from: `Document` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
-    sourceType?: SearchResult.SourceType | undefined;
+    sourceType?: string | undefined;
     /** The metadata you supplied for this item when you ingested it, such as its title, folder ID, and any custom fields you included. */
     metadata?: Record<string, unknown> | undefined;
     /** When this item was added to the search index, as an ISO-8601 UTC timestamp. Usually the same moment the source item was created, but not always: if the item was re-indexed onto a new index entry at some later point, this reports that later time. Use the item's own `createdAt` from documents.get / records.get when you need the source creation time. */
     createdAt?: string | undefined;
     /** The great-circle distance in meters, rounded to 0.1 m, from the `$near` point to this item's location. Present only when the request has a `$near` filter. */
     distanceMeters?: number | undefined;
-}
-
-export namespace SearchResult {
-    /** Indicates what kind of source item this result came from: `Document` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
-    export const SourceType = {
-        Document: "Document",
-        GenericRecord: "GenericRecord",
-    } as const;
-    export type SourceType = (typeof SourceType)[keyof typeof SourceType];
 }

@@ -8,7 +8,7 @@ export interface ErrorEvent {
     event: ErrorEvent.Event;
     /** A human-readable description of the error, suitable for surfacing to end users. */
     message: string;
-    /** A stable, machine-readable error code (for example, `inference_error`). */
+    /** A stable, machine-readable error code (for example, `inference_error`). New values may be added in any release: handle one you do not know as a general failure. */
     code: string;
 }
 

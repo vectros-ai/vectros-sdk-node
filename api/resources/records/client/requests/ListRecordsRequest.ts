@@ -24,7 +24,7 @@ export interface ListRecordsRequest {
     /** Maximum number of records to return per page. Allowed range 1–100; defaults to 20. */
     limit?: number;
     /** Set to `true` to include each record's full payload in this response, rehydrating any externally stored payloads (hydration is capped per page). Defaults to `false`, which returns only the indexed projection; fetch a full payload via `GET /v1/records/{id}`. */
-    includePayload?: string;
+    includePayload?: boolean;
     /** Set to `true` to return the account-wide recently-updated feed across all record types, newest first — a type-agnostic activity view. This mode is standalone: it ignores `type`, `folderId`, and the owner filters. Per-record scope still applies — you see only the record types your token may read. */
-    recent?: string;
+    recent?: boolean;
 }

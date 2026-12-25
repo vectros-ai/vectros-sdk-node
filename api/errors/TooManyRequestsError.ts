@@ -16,6 +16,6 @@ export class TooManyRequestsError extends errors.VectrosError {
             Error.captureStackTrace(this, this.constructor);
         }
 
-        this.name = this.constructor.name;
+        this.name = "TooManyRequestsError";
     }
 }

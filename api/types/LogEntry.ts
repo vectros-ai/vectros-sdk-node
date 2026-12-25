@@ -8,9 +8,9 @@ export interface LogEntry {
     timestamp: string;
     /** HTTP method of the request. */
     method: string;
-    /** Top-level resource the call targeted, derived from the request path — for example `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `rag`, `chat`, `ask`, `erasure-requests`, or `export`. Rows may also carry values that are not filterable via the `resource` query parameter, and `clients`/`orgs` appear on rows written before those identity surfaces were folded into `entities`. */
+    /** Top-level resource the call targeted, derived from the request path — for example `documents`, `records`, `search`, `schemas`, `folders`, `entities`, `namespaces`, `users`, `usage`, `auth`, `models`, `ping`, `rag`, `chat`, `ask`, `erasure-requests`, or `export`. Rows may also carry values that are not filterable via the `resource` query parameter. */
     resource: string;
-    /** The app context the request operated under — the context partition the credential carried. `*` for a root/cross-context caller. Null for older log lines or for entry points that are not context-scoped. */
+    /** The app context the request operated under — the context partition the credential carried. `*` for a root/cross-context caller. Null when the call was not made within an app context. */
     contextId?: (string | null) | undefined;
     /** HTTP response status code. */
     status: number;
@@ -24,6 +24,6 @@ export interface LogEntry {
     requestId?: (string | null) | undefined;
     /** Error code explaining WHY a failed call was rejected, when the failure had a typed code — an uppercase token such as `RATE_LIMITED`, `SCRIPT_ERROR` or `VERSION_CONFLICT`. **This set is open and grows as the platform gains new typed failures, so treat these as examples rather than an exhaustive list**: branch on the specific codes your integration handles and fall back to generic handling for anything else, rather than matching against a fixed set. The codes a given call can return are documented on that endpoint's own error responses; a script execution additionally reports the name of its failure category, the same vocabulary `GET /v1/trigger-failures` returns in `category`. Null for successful calls, for failures that carry only a message, and for older calls that are still within your log retention window. Request and response bodies are never logged, so no further detail is available here by design. */
     errorCode?: (string | null) | undefined;
-    /** A JSON-encoded record of who delegated the credential that made this call, present only when the request was made under a key minted via the `delegate-mint` capability (see `POST /v1/admin/keys/scoped`). Null for the overwhelming majority of calls, which carry no delegation. */
+    /** A JSON-encoded record of who delegated the credential that made this call. Present when the call was made with a scoped API key that was created for another principal (by a root API key, in the Developer Portal, or with the `delegate-mint` capability) or by a scoped token, or with a key that such a key created for its own principal. Null otherwise. */
     delegationChain?: (string | null) | undefined;
 }

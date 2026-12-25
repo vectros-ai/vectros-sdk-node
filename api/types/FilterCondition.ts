@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * Operator map for one field. Operators are AND-combined; $in/$nin take an array operand and may not be combined with other operators. Mirrors the documented closed operator set on SearchRequest.filters.
+ * Operator map for one field. Operators are AND-combined; $in/$nin take an array operand and may not be combined with other operators. No other operator is accepted, except `$near` on a `geo` field, as the `filters` field describes.
  */
 export interface FilterCondition {
     /** Equals the given scalar. */

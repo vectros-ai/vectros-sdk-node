@@ -12,7 +12,7 @@ export interface AgentPeriodUsage {
     resetsAt?: string | undefined;
     /** The cap in force for the period, in US cents: the agent's NEWEST version's, whichever version this response describes. Absent when the period is counted but not capped (the month without a monthly cap). */
     maxInferenceCents?: number | undefined;
-    /** What the runs started in the period that have ended spent on model calls, in thousandths of a US cent (counted from the release that introduced period caps). */
+    /** What the runs started in the period that have ended spent on model calls, in thousandths of a US cent. */
     spentCentsMilli?: number | undefined;
     /** What runs in progress hold against the period, in thousandths of a US cent: the per-run budget of each, until it ends and what it did not spend is released. */
     reservedCentsMilli?: number | undefined;

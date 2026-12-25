@@ -15,7 +15,7 @@ export interface TruncationWarningEvent {
     /** How many of the dropped results had no groundable text to include at all, independent of budget. 0 if none were. */
     noContentCount: number;
     /** A single human-readable summary of why results were dropped: `context_window_budget` (only the budget reason applied), `no_groundable_content` (only the no-content reason applied), or `context_window_budget_and_no_content` (both applied). A caller wanting exact attribution should read `truncatedCount`/`noContentCount` directly rather than parse this field. */
-    reason: TruncationWarningEvent.Reason;
+    reason: string;
 }
 
 export namespace TruncationWarningEvent {
@@ -24,11 +24,4 @@ export namespace TruncationWarningEvent {
         TruncationWarning: "truncation_warning",
     } as const;
     export type Event = (typeof Event)[keyof typeof Event];
-    /** A single human-readable summary of why results were dropped: `context_window_budget` (only the budget reason applied), `no_groundable_content` (only the no-content reason applied), or `context_window_budget_and_no_content` (both applied). A caller wanting exact attribution should read `truncatedCount`/`noContentCount` directly rather than parse this field. */
-    export const Reason = {
-        ContextWindowBudget: "context_window_budget",
-        NoGroundableContent: "no_groundable_content",
-        ContextWindowBudgetAndNoContent: "context_window_budget_and_no_content",
-    } as const;
-    export type Reason = (typeof Reason)[keyof typeof Reason];
 }

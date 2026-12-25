@@ -6,11 +6,11 @@ import type * as Vectros from "../index.js";
  * Configuration for the retrieval step: search mode, result limit, filters, and ownership/folder scope.
  */
 export interface RagSearch {
-    /** Retrieval mode: `HYBRID` combines keyword and semantic search, `SEMANTIC` uses vector similarity only, `TEXT` uses keyword (BM25) matching only. Defaults to `HYBRID`. */
+    /** Retrieval mode: `HYBRID` combines keyword and semantic search, `SEMANTIC` uses vector similarity only, `TEXT` uses keyword (BM25) matching only. Defaults to `HYBRID`. The keyword part uses the beginning of the question, up to 64 different words. */
     mode?: RagSearch.Mode | undefined;
     /** Maximum number of results to retrieve before building the prompt. Defaults to 10; the maximum is 100. Values outside 1-100 are rejected with a 400 (not silently clamped). */
     limit?: number | undefined;
-    /** Field filters to apply to your indexed content, as a map of field name to required value. */
+    /** Field filters to apply to your indexed content, as a map of field name to required value. A filter on `context_id` or `tenant_id` is a `400`: retrieval covers what the credential can read. */
     filters?: Record<string, Vectros.FilterValue> | undefined;
     /** Restrict retrieval to content owned by this user id. */
     userId?: string | undefined;
@@ -39,7 +39,7 @@ export interface RagSearch {
 }
 
 export namespace RagSearch {
-    /** Retrieval mode: `HYBRID` combines keyword and semantic search, `SEMANTIC` uses vector similarity only, `TEXT` uses keyword (BM25) matching only. Defaults to `HYBRID`. */
+    /** Retrieval mode: `HYBRID` combines keyword and semantic search, `SEMANTIC` uses vector similarity only, `TEXT` uses keyword (BM25) matching only. Defaults to `HYBRID`. The keyword part uses the beginning of the question, up to 64 different words. */
     export const Mode = {
         Hybrid: "HYBRID",
         Semantic: "SEMANTIC",

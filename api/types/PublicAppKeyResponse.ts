@@ -20,6 +20,6 @@ export interface PublicAppKeyResponse {
     createdAt?: string | undefined;
     /** When the key was revoked (ISO-8601). Absent for an active key. */
     revokedAt?: string | undefined;
-    /** A server key's secret, sent by your server in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 3,000 public requests per 5 minutes across all keys. Returned when the key is issued, and again to a retry that repeats the same `Idempotency-Key`. Never stored by Vectros and never listed. */
+    /** A server key's secret, sent by your server in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. Returned when the key is issued, and again to a retry that repeats the same `Idempotency-Key`. Never stored by Vectros and never listed. */
     serverSecret?: string | undefined;
 }

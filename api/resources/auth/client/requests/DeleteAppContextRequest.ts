@@ -3,11 +3,12 @@
 /**
  * @example
  *     {
- *         contextId: "contextId"
+ *         contextId: "contextId",
+ *         confirm: "confirm"
  *     }
  */
 export interface DeleteAppContextRequest {
     contextId: string;
     /** Confirmation token. Must exactly equal the contextId being deleted; the request is rejected with 400 otherwise. This guards against accidental, irreversible deletion. */
-    confirm?: string;
+    confirm: string;
 }

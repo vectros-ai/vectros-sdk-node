@@ -4,6 +4,7 @@ import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClie
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
 import { mergeHeaders, mergeOnlyDefinedHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
+import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../errors/index.js";
 import * as Vectros from "../../../index.js";
@@ -33,6 +34,8 @@ export class AgentsClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.listAgents()
@@ -116,6 +119,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.createAgent({
@@ -161,7 +166,7 @@ export class AgentsClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -208,6 +213,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.getAgent({
@@ -240,7 +247,7 @@ export class AgentsClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/agents/${core.url.encodePathParam(id)}`,
+                `v1/agents/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -294,6 +301,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.updateAgent({
@@ -329,7 +338,7 @@ export class AgentsClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/agents/${core.url.encodePathParam(id)}`,
+                `v1/agents/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
@@ -340,9 +349,9 @@ export class AgentsClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -392,6 +401,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.deleteAgent({
@@ -425,7 +436,7 @@ export class AgentsClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/agents/${core.url.encodePathParam(id)}`,
+                `v1/agents/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -482,6 +493,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.listAgentVersions({
@@ -516,7 +529,7 @@ export class AgentsClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/agents/${core.url.encodePathParam(id)}/versions`,
+                `v1/agents/${core.url.encodePathParam(id, errors.VectrosError)}/versions`,
             ),
             method: "GET",
             headers: _headers,
@@ -569,6 +582,8 @@ export class AgentsClient {
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.cancelRun({
@@ -600,7 +615,7 @@ export class AgentsClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/runs/${core.url.encodePathParam(id)}/cancel`,
+                `v1/runs/${core.url.encodePathParam(id, errors.VectrosError)}/cancel`,
             ),
             method: "POST",
             headers: _headers,
@@ -657,6 +672,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.getRun({
@@ -688,7 +705,7 @@ export class AgentsClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/runs/${core.url.encodePathParam(id)}`,
+                `v1/runs/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -734,7 +751,7 @@ export class AgentsClient {
     }
 
     /**
-     * Returns a page of runs, newest first. Each run is what `GET /v1/runs/{id}` returns without `usage` (read a run by its id for its charge). A credential lists the runs it started (for a token bound to a user, that user's runs) in its app context. Your root key lists every run, so it must name `contextId` (that context's runs), `userId` (the runs started by tokens bound to that user; across your app contexts, grouped by context and newest first within each, unless `contextId` is named too), or both. Requires the `runs:r` scope. A grant naming agents (`runs:r:<agent>`) lists only runs of those agents. Runs are kept for at least 30 days after they end. A run started before this list existed appears only in your root key's list of its context until it expires; it can always be read by its id. A page may hold fewer runs than `limit`, or none, while `nextCursor` is present: a request reads a bounded part of the runs it could list, so a filter that matches few of them returns a short page to go on from. Keep reading until `nextCursor` is absent.
+     * Returns a page of runs, newest first. Each run is what `GET /v1/runs/{id}` returns without `usage` (read a run by its id for its charge). A credential lists the runs it started (for a token bound to a user, that user's runs) in its app context. Your root key lists every run, so it must name `contextId` (that context's runs), `userId` (the runs started by tokens bound to that user; across your app contexts, grouped by context and newest first within each, unless `contextId` is named too), or both. Requires the `runs:r` scope. A grant naming agents (`runs:r:<agent>`) lists only runs of those agents. Runs are kept for at least 30 days after they end. A page may hold fewer runs than `limit`, or none, while `nextCursor` is present: a request reads a bounded part of the runs it could list, so a filter that matches few of them returns a short page to go on from. Keep reading until `nextCursor` is absent.
      *
      * @param {Vectros.ListRunsRequest} request
      * @param {AgentsClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -745,6 +762,8 @@ export class AgentsClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.agents.listRuns()
@@ -838,7 +857,7 @@ export class AgentsClient {
         request: Vectros.CreateRunRequest,
         requestOptions?: AgentsClient.RequestOptions,
     ): Promise<core.WithRawResponse<core.Stream<Vectros.RunStreamEvent>>> {
-        const { "Idempotency-Key": idempotencyKey, ..._body } = request;
+        const { idempotencyKey, ..._body } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
@@ -857,10 +876,10 @@ export class AgentsClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             responseType: "sse",
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,

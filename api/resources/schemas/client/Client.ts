@@ -4,6 +4,7 @@ import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClie
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
 import { mergeHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
+import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../errors/index.js";
 import * as Vectros from "../../../index.js";
@@ -25,7 +26,7 @@ export class SchemasClient {
     }
 
     /**
-     * Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` reads your own app context's entity schemas AND the tenant-wide home together, newest first, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Filtering by `record` or `document` lists within the calling context only. Requires the `schemas:r` scope.
+     * Returns a paginated list of the record schemas defined in your account. Filter by `userId` or `scope` to scope to an owner, by `surface` to list the types bindable to one surface, or by `recordType` to resolve the single schema for a type directly. Filtering by `surface=user` lists your account-wide identity schemas regardless of the calling context (a `user`-surfaced schema always has one tenant-wide home). Filtering by `surface=entity` returns your own app context's entity schemas first, then the tenant-wide home's, through a single cursor — an entity schema may live in either home depending on where its namespace is placed (see `POST /v1/namespaces`). Every other listing covers the calling context only. Requires the `schemas:r` scope.
      *
      * @param {Vectros.ListSchemasRequest} request
      * @param {SchemasClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -33,6 +34,8 @@ export class SchemasClient {
      * @throws {@link Vectros.BadRequestError}
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.listSchemas({
@@ -113,7 +116,7 @@ export class SchemasClient {
     }
 
     /**
-     * Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema.
+     * Defines a new record type with optional field definitions, validation rules, and lookup indexes. Idempotent by `typeName` within the same ownership scope: re-creating an existing `typeName` returns the existing schema rather than failing. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing schema was returned) tells the two apart. To reconcile an existing schema to the submitted shape instead of returning it unchanged, set `?upsert=true` (this also requires the `schemas:u` scope; only legal schema changes are applied — migration-locked changes are rejected). Requires the `schemas:c` scope to create. Being returned the existing schema on a collision is a read of that schema's data and additionally requires the `schemas:r` scope — a credential holding `schemas:c` alone receives a `400` ("already in use") on collision instead of the schema. A `basedOn` variant that applies to a scope (one that declares `scopes`, or that takes a scope from your credential when you leave `scopes` out) governs every caller in that scope who has no variant of their own, so creating one requires `schemas:u` as well as `schemas:c`; a variant owned only by a `userId` requires only `schemas:c`. A variant of a public record type also requires the public-publish capability, because it publishes its records.
      *
      * @param {Vectros.CreateSchemaRequest} request
      * @param {SchemasClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -125,6 +128,8 @@ export class SchemasClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.createSchema({
@@ -188,7 +193,7 @@ export class SchemasClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -236,6 +241,8 @@ export class SchemasClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.getSchema({
@@ -264,7 +271,7 @@ export class SchemasClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/schemas/${core.url.encodePathParam(id)}`,
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -312,6 +319,8 @@ export class SchemasClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.updateSchema({
@@ -341,14 +350,14 @@ export class SchemasClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/schemas/${core.url.encodePathParam(id)}`,
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -388,7 +397,7 @@ export class SchemasClient {
     }
 
     /**
-     * Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
+     * Permanently deletes a record schema. The request is refused with 409 if records of this type still exist — delete those records first, since every record must reference a live schema. A customization (`basedOn` with an owner) is refused only while records bound to it exist; in a type with more than 10,000 records the check cannot finish, and it then counts as in use. The same applies to documents bound to this schema (for a schema declaring the `document` surface) — delete those documents first. A lineage base (a schema other schemas declare `basedOn`) also cannot be deleted while any such variant still exists — delete the variant schema(s) first. It is likewise refused while any trigger rule fires off this schema — delete those trigger rules first — and, for a schema declaring the `user` or `entity` surface, while any user or entity bound to it still exists. Requires the `schemas:d` scope.
      *
      * @param {Vectros.DeleteSchemaRequest} request
      * @param {SchemasClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -399,6 +408,8 @@ export class SchemasClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.deleteSchema({
@@ -427,7 +438,7 @@ export class SchemasClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/schemas/${core.url.encodePathParam(id)}`,
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -469,6 +480,249 @@ export class SchemasClient {
     }
 
     /**
+     * The latest backfill or dry run of this schema, and its progress. `status` is absent when none has run. Requires the `schemas:r` scope.
+     *
+     * @param {Vectros.GetBackfillRequest} request
+     * @param {SchemasClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.schemas.getBackfill({
+     *         id: "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+     *     })
+     */
+    public getBackfill(
+        request: Vectros.GetBackfillRequest,
+        requestOptions?: SchemasClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SchemaBackfill> {
+        return core.HttpResponsePromise.fromPromise(this.__getBackfill(request, requestOptions));
+    }
+
+    private async __getBackfill(
+        request: Vectros.GetBackfillRequest,
+        requestOptions?: SchemasClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SchemaBackfill>> {
+        const { id } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}/backfill`,
+            ),
+            method: "GET",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SchemaBackfill, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "GET", "/v1/schemas/{id}/backfill");
+    }
+
+    /**
+     * Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+     *
+     * @param {Vectros.SchemaBackfillRequest} request
+     * @param {SchemasClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.BadRequestError}
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ConflictError}
+     * @throws {@link Vectros.TooManyRequestsError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.schemas.backfill({
+     *         id: "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+     *     })
+     */
+    public backfill(
+        request: Vectros.SchemaBackfillRequest,
+        requestOptions?: SchemasClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SchemaBackfill> {
+        return core.HttpResponsePromise.fromPromise(this.__backfill(request, requestOptions));
+    }
+
+    private async __backfill(
+        request: Vectros.SchemaBackfillRequest,
+        requestOptions?: SchemasClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SchemaBackfill>> {
+        const { id, ..._body } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}/backfill`,
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SchemaBackfill, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new Vectros.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 409:
+                    throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                case 429:
+                    throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "POST", "/v1/schemas/{id}/backfill");
+    }
+
+    /**
+     * Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+     *
+     * @param {Vectros.StopBackfillRequest} request
+     * @param {SchemasClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.TooManyRequestsError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.schemas.stopBackfill({
+     *         id: "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+     *     })
+     */
+    public stopBackfill(
+        request: Vectros.StopBackfillRequest,
+        requestOptions?: SchemasClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.SchemaBackfill> {
+        return core.HttpResponsePromise.fromPromise(this.__stopBackfill(request, requestOptions));
+    }
+
+    private async __stopBackfill(
+        request: Vectros.StopBackfillRequest,
+        requestOptions?: SchemasClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.SchemaBackfill>> {
+        const { id } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}/backfill`,
+            ),
+            method: "DELETE",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.SchemaBackfill, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 429:
+                    throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "DELETE", "/v1/schemas/{id}/backfill");
+    }
+
+    /**
      * The progress of the latest republish of a `projection` schema's public copies. Requires the `schemas:r` scope.
      *
      * @param {Vectros.GetSchemaRepublishRequest} request
@@ -478,6 +732,8 @@ export class SchemasClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.getSchemaRepublish({
@@ -506,7 +762,7 @@ export class SchemasClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/schemas/${core.url.encodePathParam(id)}/republish`,
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}/republish`,
             ),
             method: "GET",
             headers: _headers,
@@ -551,9 +807,12 @@ export class SchemasClient {
      *
      * @throws {@link Vectros.BadRequestError}
      * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.republishSchemaPublicView({
@@ -582,7 +841,7 @@ export class SchemasClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/schemas/${core.url.encodePathParam(id)}/republish`,
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}/republish`,
             ),
             method: "POST",
             headers: _headers,
@@ -603,6 +862,8 @@ export class SchemasClient {
                     throw new Vectros.BadRequestError(_response.error.body as unknown, _response.rawResponse);
                 case 402:
                     throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
                 case 404:
                     throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
                 case 429:
@@ -630,6 +891,8 @@ export class SchemasClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.schemas.getSchemaVersions({
@@ -661,7 +924,7 @@ export class SchemasClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/schemas/${core.url.encodePathParam(id)}/versions`,
+                `v1/schemas/${core.url.encodePathParam(id, errors.VectrosError)}/versions`,
             ),
             method: "GET",
             headers: _headers,

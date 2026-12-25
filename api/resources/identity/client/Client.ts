@@ -4,6 +4,7 @@ import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClie
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
 import { mergeHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
+import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../errors/index.js";
 import * as Vectros from "../../../index.js";
@@ -32,6 +33,8 @@ export class IdentityClient {
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.listEntities({
@@ -92,7 +95,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -142,6 +145,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.createEntity({
@@ -176,7 +181,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}`,
             ),
             method: "POST",
             headers: _headers,
@@ -187,7 +192,7 @@ export class IdentityClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -235,6 +240,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.getEntity({
@@ -268,7 +275,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}/${core.url.encodePathParam(id)}`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -320,6 +327,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.updateEntity({
@@ -354,7 +363,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}/${core.url.encodePathParam(id)}`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
@@ -365,7 +374,7 @@ export class IdentityClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -415,6 +424,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.deleteEntity({
@@ -448,7 +459,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}/${core.url.encodePathParam(id)}`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -506,6 +517,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.lookupEntities({
@@ -542,7 +555,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}/lookup`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}/lookup`,
             ),
             method: "POST",
             headers: _headers,
@@ -553,7 +566,7 @@ export class IdentityClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -592,7 +605,7 @@ export class IdentityClient {
     }
 
     /**
-     * Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope.
+     * Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
      *
      * @param {Vectros.GetEntityVersionsRequest} request
      * @param {IdentityClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -600,6 +613,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.getEntityVersions({
@@ -634,7 +649,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/entities/${core.url.encodePathParam(namespace)}/${core.url.encodePathParam(id)}/versions`,
+                `v1/entities/${core.url.encodePathParam(namespace, errors.VectrosError)}/${core.url.encodePathParam(id, errors.VectrosError)}/versions`,
             ),
             method: "GET",
             headers: _headers,
@@ -687,6 +702,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.getNamespace({
@@ -718,7 +735,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/namespaces/${core.url.encodePathParam(namespace)}`,
+                `v1/namespaces/${core.url.encodePathParam(namespace, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -758,7 +775,7 @@ export class IdentityClient {
     }
 
     /**
-     * Updates the mutable fields of a registered namespace: `entityBacked`, `defaultSchemaId`, `specificityRank`, and its membership declaration (`membershipRecordType`, `membershipTargetField`, `membershipContextId`, `membershipLevelField`, `membershipLevels`). A field absent from the request is left unchanged. Validation runs on the resulting declaration, so a request that supplies only `membershipLevels` is accepted when the registration already declares the other membership fields, and one that would leave `membershipRecordType` or `membershipTargetField` set without the other, or, on a tenant-wide namespace, any of `membershipRecordType`, `membershipTargetField` and `membershipContextId` set without all three, is refused. The namespace name and its `contextId` (which row is selected) are both immutable. Requires a root API key. `org` and `client` are updatable like any other namespace — there is no reserved-built-in exception.
+     * Updates the mutable fields of a registered namespace: `entityBacked`, `defaultSchemaId`, `specificityRank`, and its membership declaration (`membershipRecordType`, `membershipTargetField`, `membershipContextId`, `membershipLevelField`, `membershipLevels`). A field absent from the request is left unchanged. Validation runs on the resulting declaration, so a request that supplies only `membershipLevels` is accepted when the registration already declares the other membership fields, and one that would leave `membershipRecordType` or `membershipTargetField` set without the other, or, on a tenant-wide namespace, any of `membershipRecordType`, `membershipTargetField` and `membershipContextId` set without all three, is refused. The namespace name and its `contextId` (which row is selected) are both immutable. Requires a root API key, with one exception: a CLI bootstrap credential may add membership levels. Besides `namespace`, it may send only `membershipLevels`, on a namespace that already declares levels, keeping every existing level spelled exactly as it is; a list that adds nothing changes nothing. It cannot add back a level that a root API key removed. On a tenant-wide namespace this is allowed only when its membership records are kept in the credential's own app context. Removing or renaming a level, or changing any other field, needs a root API key. `org` and `client` are updatable like any other namespace, with no reserved-built-in exception.
      *
      * @param {Vectros.UpdateNamespaceRequest} request
      * @param {IdentityClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -770,6 +787,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.updateNamespace({
@@ -802,7 +821,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/namespaces/${core.url.encodePathParam(namespace)}`,
+                `v1/namespaces/${core.url.encodePathParam(namespace, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
@@ -813,7 +832,7 @@ export class IdentityClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -853,7 +872,7 @@ export class IdentityClient {
     }
 
     /**
-     * Deletes a registered scope namespace. Requires a root API key. `org` and `client` are deletable like any other namespace — there is no reserved-built-in exception. A namespace that still has entities cannot be deleted (409) — delete its entities first; this keeps them reachable by the account-teardown and erasure sweeps.
+     * Deletes a registered scope namespace. Requires a root API key. `org` and `client` are deletable like any other namespace — there is no reserved-built-in exception. A namespace that still has entities cannot be deleted (409) — delete its entities first.
      *
      * @param {Vectros.DeleteNamespaceRequest} request
      * @param {IdentityClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -864,6 +883,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.deleteNamespace({
@@ -895,7 +916,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/namespaces/${core.url.encodePathParam(namespace)}`,
+                `v1/namespaces/${core.url.encodePathParam(namespace, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -948,6 +969,8 @@ export class IdentityClient {
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.listNamespaces()
@@ -1027,6 +1050,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.registerNamespace({
@@ -1069,7 +1094,7 @@ export class IdentityClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1112,6 +1137,8 @@ export class IdentityClient {
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.listUsers({
@@ -1206,6 +1233,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.createUser({
@@ -1248,7 +1277,7 @@ export class IdentityClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1294,6 +1323,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.getUser({
@@ -1322,7 +1353,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/users/${core.url.encodePathParam(id)}`,
+                `v1/users/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -1358,7 +1389,7 @@ export class IdentityClient {
     }
 
     /**
-     * Updates mutable fields on an existing user (such as email, status, payload, or schema binding). The `type` field is immutable after creation, and `email` cannot be changed while an invitation to that user is still outstanding — revoke the invitation, or invite the new address instead. This endpoint also activates an invited user: a PUT that moves a PENDING user to ACTIVE and carries `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true` completes the invitation. **`externalSubject` set this way is NOT an authentication binding and does not enable sign-in anywhere** — not the Vectros DevPortal/Admin App/web apps, and not `/v1/auth/token/exchange` either; both are granted only by the invitee authenticating themselves. A subject stored through `PUT /v1/users/{id}` does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. If the invitee needs dev-portal/web-app access, send them the invitation link and let them accept it directly. If the invitee needs to sign in via token exchange, have them redeem `inviteToken` themselves at `/v1/auth/token/exchange` with their own credential — Vectros verifies it there and computes its own value for this field from the verified credential. The value you send here is stored exactly as-is, with no normalization, and does NOT automatically match or deduplicate against what a later token-exchange sign-in computes for the same real-world identity. Call this endpoint directly only if you run your own backend and want Vectros to record which of your own users a given account corresponds to — treat this field as informational for that purpose, not as a way to pre-authorize sign-in. Requires the `users:u` scope.
+     * Updates mutable fields on an existing user (such as email, status, payload, or schema binding). The `type` field is immutable after creation, and `email` cannot be changed while an invitation to that user is still outstanding — revoke the invitation, or invite the new address instead. This endpoint also activates an invited user: a PUT that moves a PENDING user to ACTIVE and carries `inviteToken`, `externalSubject`, and `emailVerifiedAttestation=true` completes the invitation. **`externalSubject` set this way is NOT an authentication binding and does not enable sign-in anywhere** — not the Vectros developer portal, not any other Vectros app, and not `/v1/auth/token/exchange` either; both are granted only by the invitee authenticating themselves. A subject stored through `PUT /v1/users/{id}` does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. If the invitee needs access to the developer portal or another Vectros app, send them the invitation link and let them accept it directly. If the invitee needs to sign in via token exchange, have them redeem `inviteToken` themselves at `/v1/auth/token/exchange` with their own credential — Vectros verifies it there and computes its own value for this field from the verified credential. The value you send here is stored exactly as-is, with no normalization, and does NOT automatically match or deduplicate against what a later token-exchange sign-in computes for the same real-world identity. Call this endpoint directly only if you run your own backend and want Vectros to record which of your own users a given account corresponds to — treat this field as informational for that purpose, not as a way to pre-authorize sign-in. Requires the `users:u` scope.
      *
      * @param {Vectros.UpdateUserRequest} request
      * @param {IdentityClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1370,6 +1401,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.updateUser({
@@ -1399,14 +1432,14 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/users/${core.url.encodePathParam(id)}`,
+                `v1/users/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1457,6 +1490,8 @@ export class IdentityClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.deleteUser({
@@ -1485,7 +1520,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/users/${core.url.encodePathParam(id)}`,
+                `v1/users/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -1536,6 +1571,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.lookupUsers({
@@ -1571,7 +1608,7 @@ export class IdentityClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1614,6 +1651,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.userExistsByEmail({
@@ -1622,14 +1661,14 @@ export class IdentityClient {
      *     })
      */
     public userExistsByEmail(
-        request: Vectros.UserExistsByEmailRequest = {},
+        request: Vectros.UserExistsByEmailRequest,
         requestOptions?: IdentityClient.RequestOptions,
     ): core.HttpResponsePromise<Vectros.UserExistsResponse> {
         return core.HttpResponsePromise.fromPromise(this.__userExistsByEmail(request, requestOptions));
     }
 
     private async __userExistsByEmail(
-        request: Vectros.UserExistsByEmailRequest = {},
+        request: Vectros.UserExistsByEmailRequest,
         requestOptions?: IdentityClient.RequestOptions,
     ): Promise<core.WithRawResponse<Vectros.UserExistsResponse>> {
         const { email, contextId } = request;
@@ -1689,7 +1728,7 @@ export class IdentityClient {
     }
 
     /**
-     * Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+     * Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. A credential that may update users and has no reveal scope is not shown entries that changed only sensitive values. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
      *
      * @param {Vectros.GetUserVersionsRequest} request
      * @param {IdentityClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1697,6 +1736,8 @@ export class IdentityClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.identity.getUserVersions({
@@ -1728,7 +1769,7 @@ export class IdentityClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/users/${core.url.encodePathParam(id)}/versions`,
+                `v1/users/${core.url.encodePathParam(id, errors.VectrosError)}/versions`,
             ),
             method: "GET",
             headers: _headers,

@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * RFC 8693 token-exchange success response.
+ * Token-exchange success response, modelled on RFC 8693.
  */
 export interface TokenExchangeResponse {
     /** The minted Vectros scoped token. */

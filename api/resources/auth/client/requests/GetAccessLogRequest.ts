@@ -9,7 +9,8 @@
  *         action: "read",
  *         callerKeyId: "key_abc123",
  *         resourceType: "intake_form",
- *         resourceId: "rec_456"
+ *         resourceId: "rec_456",
+ *         actingViaKind: "mcp-connector"
  *     }
  */
 export interface GetAccessLogRequest {
@@ -23,7 +24,7 @@ export interface GetAccessLogRequest {
     from?: string;
     /** End of the time window (ISO-8601 UTC, exclusive; defaults to now). */
     to?: string;
-    /** Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, or `export`. */
+    /** Restrict to a single action: `read`, `list`, `lookup`, `search`, `rag`, `export`, or `aggregate`. */
     action?: string;
     /** Forensic axis — restrict to reads performed by a single credential (the API key / scoped token key id that made the call). */
     callerKeyId?: string;
@@ -33,6 +34,8 @@ export interface GetAccessLogRequest {
     resourceId?: string;
     /** If true, return only reads that actually revealed a sensitive value in plaintext. */
     revealedSensitive?: boolean;
+    /** Return only reads made through this kind of execution: `agent-run`, `script` or `mcp-connector` (a session of one of your hosted MCP connectors). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null. */
+    actingViaKind?: string;
     /** Opaque cursor from a previous page's `nextCursor`; pass it back to fetch the next page. */
     startFrom?: string;
     /** Maximum number of rows to return per page (1–500; defaults to 200). */

@@ -4,6 +4,7 @@ import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClie
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
 import { mergeHeaders, mergeOnlyDefinedHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
+import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../errors/index.js";
 import * as Vectros from "../../../index.js";
@@ -15,7 +16,7 @@ export declare namespace AuthClient {
 }
 
 /**
- * API key validation and scoped token minting
+ * App contexts, roles, access profiles, keys, token issuers, scoped tokens, usage and logs
  */
 export class AuthClient {
     protected readonly _options: NormalizedClientOptionsWithAuth<AuthClient.Options>;
@@ -32,6 +33,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.InternalServerError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getJwks()
@@ -98,6 +101,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getAccessLog({
@@ -107,7 +112,8 @@ export class AuthClient {
      *         action: "read",
      *         callerKeyId: "key_abc123",
      *         resourceType: "intake_form",
-     *         resourceId: "rec_456"
+     *         resourceId: "rec_456",
+     *         actingViaKind: "mcp-connector"
      *     })
      */
     public getAccessLog(
@@ -132,6 +138,7 @@ export class AuthClient {
             resourceType,
             resourceId,
             revealedSensitive,
+            actingViaKind,
             startFrom,
             limit,
         } = request;
@@ -146,6 +153,7 @@ export class AuthClient {
             resourceType,
             resourceId,
             revealedSensitive,
+            actingViaKind,
             startFrom,
             limit,
         };
@@ -201,13 +209,15 @@ export class AuthClient {
     }
 
     /**
-     * Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. Revoked keys are excluded. Requires the `keys:r` scope.
+     * Lists your scoped API keys (`ssk_*`) in your credential's own environment — a live key lists live keys, a test key lists test keys. A credential confined to one app context sees only that context's keys. Revoked keys are excluded. Requires the `keys:r` scope.
      *
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listScopedKeys()
@@ -277,6 +287,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.createScopedKey({
@@ -314,9 +326,9 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -363,6 +375,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getScopedKey({
@@ -391,7 +405,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/admin/keys/scoped/${core.url.encodePathParam(keyId)}`,
+                `v1/admin/keys/scoped/${core.url.encodePathParam(keyId, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -439,6 +453,8 @@ export class AuthClient {
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.revokeScopedKey({
@@ -467,7 +483,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/admin/keys/scoped/${core.url.encodePathParam(keyId)}`,
+                `v1/admin/keys/scoped/${core.url.encodePathParam(keyId, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -522,6 +538,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getAdminLogs({
@@ -617,6 +635,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listAccessProfiles({
@@ -649,7 +669,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/profiles`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/profiles`,
             ),
             method: "GET",
             headers: _headers,
@@ -696,7 +716,7 @@ export class AuthClient {
     }
 
     /**
-     * Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleId`, `identityOverrides`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleId` (a reference to a role); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+     * Creates a new access profile under the given app context. This call is idempotent by `principalId`: if a profile with the same `principalId` already exists, the existing profile is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing profile was returned) tells the two apart. To overwrite an existing profile's `scopes`/`roleIds`, `identityOverrides`, `assumable`, and `status` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope, and applies the same `identityOverrides` bounds the update endpoint documents — a scoped credential may not repoint or clear an identity value it does not itself hold). The `principalId` must name a principal that already exists: a `usr_` principal must be a live user in your tenant, so create the user before granting it a profile. A `usr_` id that names no such user is rejected, and no profile is created. `key_` principals are not checked this way. You must provide exactly one of `scopes` (an inline list of scopes) or `roleIds` (references to one or more roles); supplying both, or neither, is rejected. `identityOverrides` is keyed by ownership namespace in `scope:<namespace>` form — `scope:org` and `scope:client` for the reserved namespaces, or any namespace you have registered — and may name at most two; any other key (including the account identifier or `userId`) is rejected. If you use a scoped credential, the profile's effective scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
      *
      * @param {Vectros.CreateAccessProfileRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -708,6 +728,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.createAccessProfile({
@@ -740,7 +762,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/profiles`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/profiles`,
             ),
             method: "POST",
             headers: _headers,
@@ -751,7 +773,7 @@ export class AuthClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -804,6 +826,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listAppContexts()
@@ -874,7 +898,7 @@ export class AuthClient {
     }
 
     /**
-     * Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims`, `allowSelfErasure` or `selfErasureGraceDays` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
+     * Creates a new app context. This call is idempotent by `contextId`: if an app context with the same `contextId` already exists, the existing app context is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing context was returned) tells the two apart. Fields applied when the context is created: `name` (required), `description`, `companyName`; `readAccessLogDefault` (the PHI read-access-logging context default); the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap`, which only take effect for an account with the corresponding feature enabled); `identityProjectionClaims` (requires the platform provisioning capability; see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; they also require the provisioning capability); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement); and `recoveryWindowDays` (how long replaced and deleted copies are kept). An omitted (or null) field is left unset (for `readAccessLogDefault`, no context default: read-access logging is then off unless a schema turns it on). When an existing context is returned, none of the submitted fields are applied and a value that differs from the stored one is not an error: the response shows the stored values. (Sending `identityProjectionClaims` without the provisioning capability is refused either way.) To apply the submitted fields to an existing context instead, set `?upsert=true`, which then also requires the `app-contexts:u` scope. The reserved `contextId` value `vectros-admin` cannot be created through this endpoint; it is provisioned automatically for your account. Requires the `app-contexts:c` scope.
      *
      * @param {Vectros.CreateAppContextRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -886,6 +910,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.createAppContext({
@@ -928,7 +954,7 @@ export class AuthClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -977,6 +1003,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listRoles({
@@ -1009,7 +1037,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/roles`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/roles`,
             ),
             method: "GET",
             headers: _headers,
@@ -1056,7 +1084,7 @@ export class AuthClient {
     }
 
     /**
-     * Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
+     * Creates a new role under the given app context. This call is idempotent by `roleId`: if a role with the same `roleId` already exists, the existing role is returned (with status 200) instead of creating a duplicate. The response's `created` field (and the HTTP status — 201 when created, 200 when an existing role was returned) tells the two apart. To overwrite an existing role's `name`/`description`/`scopes`/`assumable` instead of returning it unchanged, set `?upsert=true` (this also requires the `profiles:u` scope). If you use a scoped credential, the role's scopes may not exceed your own; a root API key (`sk_`) is exempt. Requires the `profiles:c` scope.
      *
      * @param {Vectros.CreateRoleRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1068,6 +1096,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.createRole({
@@ -1100,7 +1130,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/roles`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/roles`,
             ),
             method: "POST",
             headers: _headers,
@@ -1111,7 +1141,7 @@ export class AuthClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1165,6 +1195,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getAccessProfile({
@@ -1194,7 +1226,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/profiles/${core.url.encodePathParam(principalId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/profiles/${core.url.encodePathParam(principalId, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -1237,7 +1269,7 @@ export class AuthClient {
     }
 
     /**
-     * Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or a `roleId`, never both — so setting `scopes` clears any `roleId`, and setting `roleId` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleId`, it must reference a role that already exists in this context. Requires the `profiles:u` scope.
+     * Updates an access profile. This is a partial update: any field you omit (or send as null) keeps its existing value. A profile must reference either inline `scopes` or `roleIds`, never both — so setting `scopes` clears any `roleIds`, and setting `roleIds` clears any inline `scopes`. The `contextId` and `principalId` are immutable. Status changes (for example active to suspended) take effect within about five minutes for scoped API keys; a scoped token already issued keeps working until it expires. If you use a scoped credential, the profile's effective scopes may not exceed your own, and its `identityOverrides` are bounded twice: you may only set a value your own identity holds, and you may only change or clear a value the profile already holds if that value is yours as well. Repointing or clearing another principal's established identity therefore returns 403. A root API key (`sk_`) is exempt. If you set `roleIds`, each must name a role that already exists in this context. Requires the `profiles:u` scope.
      *
      * @param {Vectros.UpdateAccessProfileRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1249,6 +1281,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.updateAccessProfile({
@@ -1279,14 +1313,14 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/profiles/${core.url.encodePathParam(principalId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/profiles/${core.url.encodePathParam(principalId, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1342,6 +1376,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.deleteAccessProfile({
@@ -1371,7 +1407,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/profiles/${core.url.encodePathParam(principalId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/profiles/${core.url.encodePathParam(principalId, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -1427,6 +1463,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getAppContext({
@@ -1455,7 +1493,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -1493,7 +1531,7 @@ export class AuthClient {
     }
 
     /**
-     * Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); and `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement). Requires the `app-contexts:u` scope.
+     * Updates an app context. This is a partial update: any field you omit (or send as null) keeps its existing value. The `contextId` is immutable and is taken from the URL path, so any `contextId` in the request body is ignored. Patchable fields: `name`, `description`, `companyName`; the per-principal metering trio (`meteringAxis`, `principalBurstLimit`, `principalUsageCap` — only takes effect for an account with the corresponding feature enabled); `readAccessLogDefault` (the PHI read-access-logging context default); `identityProjectionClaims` (requires the platform provisioning capability on top of the ordinary scope below — see its own field description); `allowSelfErasure` and `selfErasureGraceDays` (end-user account deletion; the same provisioning requirement); `excludeUntypedFromPersonExport` (person-level exports; the same provisioning requirement when the value changes); `allowSelfExport`, `selfExportMasksSensitive`, `selfExportReadyEmail`, and `selfExportReadyEmailOptional` (exports people run of their own data; the same provisioning requirement when a value changes); and `recoveryWindowDays` (how long replaced and deleted copies are kept). Requires the `app-contexts:u` scope.
      *
      * @param {Vectros.UpdateAppContextRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1505,6 +1543,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.updateAppContext({
@@ -1534,14 +1574,14 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1593,10 +1633,13 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.deleteAppContext({
-     *         contextId: "contextId"
+     *         contextId: "contextId",
+     *         confirm: "confirm"
      *     })
      */
     public deleteAppContext(
@@ -1624,7 +1667,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -1686,6 +1729,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getRole({
@@ -1715,7 +1760,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/roles/${core.url.encodePathParam(roleId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/roles/${core.url.encodePathParam(roleId, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -1769,6 +1814,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.updateRole({
@@ -1799,14 +1846,14 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/roles/${core.url.encodePathParam(roleId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/roles/${core.url.encodePathParam(roleId, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -1849,7 +1896,7 @@ export class AuthClient {
     }
 
     /**
-     * Deletes a role. A role that is still referenced by one or more access profiles cannot be deleted: the request is rejected with 409. Reassign or delete those profiles first, then retry. Requires the `profiles:d` scope.
+     * Deletes a role. A role that is still referenced by an access profile, a trigger rule, or an issuer's `selfSignupPolicies` in this app context cannot be deleted: the request is rejected with 409. Reassign or delete those references first, then retry. Requires the `profiles:d` scope.
      *
      * @param {Vectros.DeleteRoleRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1860,6 +1907,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.deleteRole({
@@ -1889,7 +1938,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/roles/${core.url.encodePathParam(roleId)}`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/roles/${core.url.encodePathParam(roleId, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -1945,6 +1994,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getAccessProfileVersions({
@@ -1977,7 +2028,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/profiles/${core.url.encodePathParam(principalId)}/versions`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/profiles/${core.url.encodePathParam(principalId, errors.VectrosError)}/versions`,
             ),
             method: "GET",
             headers: _headers,
@@ -2033,6 +2084,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getAppContextDeletionCertificate({
@@ -2061,7 +2114,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/deletion-certificate`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/deletion-certificate`,
             ),
             method: "GET",
             headers: _headers,
@@ -2113,6 +2166,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getRoleVersions({
@@ -2145,7 +2200,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/app-contexts/${core.url.encodePathParam(contextId)}/roles/${core.url.encodePathParam(roleId)}/versions`,
+                `v1/app-contexts/${core.url.encodePathParam(contextId, errors.VectrosError)}/roles/${core.url.encodePathParam(roleId, errors.VectrosError)}/versions`,
             ),
             method: "GET",
             headers: _headers,
@@ -2201,6 +2256,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getUsage({
@@ -2285,6 +2342,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.getIssuer({
@@ -2313,7 +2372,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/auth/issuers/${core.url.encodePathParam(issuerId)}`,
+                `v1/auth/issuers/${core.url.encodePathParam(issuerId, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -2351,7 +2410,7 @@ export class AuthClient {
     }
 
     /**
-     * Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
+     * Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
      *
      * @param {Vectros.IssuerUpdateRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -2363,6 +2422,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.updateIssuer({
@@ -2391,14 +2452,14 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/auth/issuers/${core.url.encodePathParam(issuerId)}`,
+                `v1/auth/issuers/${core.url.encodePathParam(issuerId, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -2449,6 +2510,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.deleteIssuer({
@@ -2477,7 +2540,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/auth/issuers/${core.url.encodePathParam(issuerId)}`,
+                `v1/auth/issuers/${core.url.encodePathParam(issuerId, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -2532,6 +2595,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listIssuers()
@@ -2602,7 +2667,7 @@ export class AuthClient {
     }
 
     /**
-     * Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until an operator approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have at most one active issuer — deregister the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
+     * Registers a trusted third-party IdP issuer that BYO-IdP token exchange (`POST /v1/auth/token/exchange`) may accept a `subject_token` from. Requires a root API key or the CLI bootstrap's provisioning capability — never an ordinary grantable scope. A credential authorized only via the provisioning capability may register only against the app context it is bound to; naming a different one returns 403. A root API key is unaffected and may register against any of its contexts. A registration without `restrictedToDomain` is created `pending_verification` with a one-time challenge (`verificationClaim`, `verificationNonce`, `verificationExpiresAt`) and accepts no token until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify` or, when it cannot be verified with a claim challenge, until Vectros approves it (`POST /v1/auth/issuers/{issuerId}/request-approval`); it claims no `(issuer, audience)` pair until then, so registering never reveals whether another tenant holds one. A registration scoped to an already-verified domain with `restrictedToDomain` is `active` at once. Idempotent by `issuerId` within your tenant. If `issuerId` collides with a registration owned by a different app context than the one you're confined to, the request fails with 400 rather than returning that context's configuration. An app context may have one issuer registration at a time, including one still awaiting verification — delete the existing one first if you need to replace it. One issuer MAY serve several contexts, each via its own registration row with a distinct `audience`. Optionally name `restrictedToDomain` to scope this registration's (issuer, audience) uniqueness to a specific VERIFIED domain rather than the bare pair — see that field's own description. A domain-scoped registration proves control of the DOMAIN, not of the issuer itself: it routes only tokens carrying that domain's `hd` claim.
      *
      * @param {Vectros.IssuerRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -2612,6 +2677,8 @@ export class AuthClient {
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.registerIssuer({
@@ -2650,7 +2717,7 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -2686,7 +2753,7 @@ export class AuthClient {
     }
 
     /**
-     * Asks a platform operator to approve a `pending_verification` registration that cannot be verified with a claim challenge: its users sign in through an identity provider you have no admin console for (for example Google sign-in for personal accounts), or the issuer publishes no OpenID Connect discovery document. Until the operator approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
+     * Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An issuer that many organizations share, for example that of Google (`https://accounts.google.com`), GitHub Actions, gitlab.com or personal Microsoft accounts, is not approved: register it with `restrictedToDomain`, or register an identity provider of your own. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
      *
      * @param {Vectros.IssuerApprovalRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -2698,6 +2765,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.requestIssuerApproval({
@@ -2727,14 +2796,14 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/auth/issuers/${core.url.encodePathParam(issuerId)}/request-approval`,
+                `v1/auth/issuers/${core.url.encodePathParam(issuerId, errors.VectrosError)}/request-approval`,
             ),
             method: "POST",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -2779,7 +2848,7 @@ export class AuthClient {
     }
 
     /**
-     * Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask an operator to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for operator approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
+     * Proves you administer the IdP application a `pending_verification` registration names, activating it. A registration created without `restrictedToDomain` accepts no tokens until this succeeds. Configure your IdP, with an admin-controlled rule (an Auth0 Action, an Okta inline hook, an Entra claims-mapping policy, a Keycloak protocol mapper), to add the registration's `verificationClaim` to the tokens it issues, set to its `verificationNonce`; sign in once; and send that token here. The `jwksUri` you registered must be exactly the `jwks_uri` your issuer's OpenID Connect discovery document (`<issuer>/.well-known/openid-configuration`) publishes, and the token must verify against that key set — an issuer that publishes no discovery document cannot be verified this way; ask Vectros to approve it instead with `POST /v1/auth/issuers/{issuerId}/request-approval`. The token is checked and discarded; it is never stored. The `(issuer, audience)` pair is claimed at this moment, so a pair another registration already holds is refused with 400. A challenge expires 7 days after registration, or 30 days after a request for approval; an expired registration cannot be verified — delete it and register again. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only verify an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId.
      *
      * @param {Vectros.IssuerVerifyRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -2791,6 +2860,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.verifyIssuer({
@@ -2820,14 +2891,14 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/auth/issuers/${core.url.encodePathParam(issuerId)}/verify`,
+                `v1/auth/issuers/${core.url.encodePathParam(issuerId, errors.VectrosError)}/verify`,
             ),
             method: "POST",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -2878,6 +2949,8 @@ export class AuthClient {
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.ping()
@@ -2942,6 +3015,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listProfilesForPrincipal({
@@ -2974,7 +3049,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/principals/${core.url.encodePathParam(principalId)}/profiles`,
+                `v1/principals/${core.url.encodePathParam(principalId, errors.VectrosError)}/profiles`,
             ),
             method: "GET",
             headers: _headers,
@@ -3030,6 +3105,8 @@ export class AuthClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.listPublicAppKeys()
@@ -3102,7 +3179,7 @@ export class AuthClient {
     }
 
     /**
-     * Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 3,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
+     * Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
      *
      * @param {Vectros.CreatePublicAppKeyRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -3114,6 +3191,8 @@ export class AuthClient {
      * @throws {@link Vectros.UnprocessableEntityError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.createPublicAppKey()
@@ -3129,7 +3208,7 @@ export class AuthClient {
         request: Vectros.CreatePublicAppKeyRequest = {},
         requestOptions?: AuthClient.RequestOptions,
     ): Promise<core.WithRawResponse<Vectros.PublicAppKeyResponse>> {
-        const { "Idempotency-Key": idempotencyKey, ..._body } = request;
+        const { idempotencyKey, ..._body } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
@@ -3148,9 +3227,9 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -3199,6 +3278,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.revokePublicAppKey({
@@ -3227,7 +3308,7 @@ export class AuthClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/admin/public-keys/${core.url.encodePathParam(keyId)}`,
+                `v1/admin/public-keys/${core.url.encodePathParam(keyId, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -3285,6 +3366,8 @@ export class AuthClient {
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.mintToken({
@@ -3329,7 +3412,7 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -3367,7 +3450,7 @@ export class AuthClient {
     }
 
     /**
-     * Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description.
+     * Invite a new member to one of your app contexts by email, OR grant an existing member access to an additional app context by inviting their same email again. Idempotent on the combination of context and email: re-inviting the same email into the SAME context rotates the token and resends the invitation rather than creating a duplicate — this requires the `users:r` and `users:u` scopes in addition to `users:c`, because resending rotates a credential on an existing invitation and invalidates any link already sent. Without them the collision returns 409 instead, with no invitation details and no change to the outstanding invitation. Inviting the SAME email into a DIFFERENT app context in this tenant, where that email already resolves to an existing member: if that member is active AND already has (or, once accepted, will have) a credential that works for the new context's own identity provider, this immediately grants them access to the new context (no email is sent — there is nothing to accept, `emailSent` is false) — this additionally requires the `users:r` scope (no `users:u`, since nothing is mutated), because the response names the existing member's userId, a fact about them your credential could not otherwise learn through this endpoint. If that active member's ONLY existing credential is for a DIFFERENT identity provider than the one the new context uses, a normal, independent invitation is created instead (its own new member id, a real token/accept link) — attaching them silently would leave no way for them to ever actually sign in to that context. If the existing member's original invitation is still pending, this attaches the new context's access to that same outstanding invitation and rotates its token (`users:r`+`users:u`, same as an ordinary resend — both the disclosure and the credential rotation apply here). A SUSPENDED member's email does not get new-context access this way — reactivate them explicitly first. Returns HTTP 201 in every one of those cases. Returns 409 if that email already belongs to an active or suspended member of THIS specific app context, already has a PENDING invitation for THIS specific app context, or resolves to an existing member elsewhere in the tenant and your token lacks the additional scope the grant/attach requires (`users:r`, or `users:r`+`users:u` for the still-pending case). An email that already has an identity in your OTHER tenant (test vs. live) is not a collision either — it creates an additional, independent membership in this tenant for that same identity. When `sendEmail` is false, the response includes the raw token and a ready-to-use accept link so you can deliver the invitation through your own email provider. Requires the `users:c` scope — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context, as an equally sufficient alternative to every `users:c`/`users:r`/`users:u` requirement in this description. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
      *
      * @param {Vectros.CreateInviteRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -3379,6 +3462,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.createInvite({
@@ -3415,9 +3500,9 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -3455,7 +3540,7 @@ export class AuthClient {
     }
 
     /**
-     * Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context.
+     * Resend an outstanding invitation, identified by its email and app context. Rotates the invitation token and extends its expiry, then (when `sendEmail` is true) re-delivers the email. Rotating the token invalidates any previously issued link for this invitation, so only the newest link works. The invitee's pending permissions are left unchanged: the request body requires `accessProfile`, but its value is ignored here. Because this rotates a credential on an existing invitation, it requires the `users:c`, `users:r` and `users:u` scopes — or, for a credential scoped to a single app context, the `member-lifecycle` capability plus the matching `profiles:c`/`profiles:r`/`profiles:u` grant(s) in that context. Invitation emails are limited per environment and UTC day on the Free, Starter and Pro plans. Past that number, a request that would send an email is refused with 429 (`INVITE_EMAIL_DAILY_LIMIT`) and nothing is created or changed. Requests with `sendEmail` false are not limited.
      *
      * @param {Vectros.CreateInviteRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -3467,6 +3552,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.resendInvite({
@@ -3503,9 +3590,9 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
-            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
             fetchFn: this._options?.fetch,
             logging: this._options.logging,
@@ -3543,15 +3630,15 @@ export class AuthClient {
     }
 
     /**
-     * Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose ROLE explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles, because no role author would have vouched for it. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403; neither needs this (root already has full authority, and an `ssk_*`'s identity shape is not what this resolves against).
+     * Re-mints the presented `st_*` scoped token with one or more `identity.<namespace>` values changed — for a caller whose role or access profile explicitly grants assuming those values (an invited hr-admin, a multi-org case-handler) and needs to change which value new writes place records under. The request body names one or more namespaces in canonical `scope:<namespace>` form, e.g. `{"scope:org": "orgB"}` — each value must be a plain literal, never a `${{ ... }}` placeholder. When you name MORE THAN ONE namespace, a single one of your roles must grant all of them together: the combination is never assembled from two different roles. An access profile with inline `scopes` counts here as one role, with its own `assumable`. `st_*`-only — a root API key or `ssk_*` scoped API key gets 403.
      *
      * **Only an original token may assume.** A token produced BY this endpoint cannot assume again (403) — every assume starts from the token you exchanged for, so the identity you end up with is always one a single role explicitly granted rather than a combination reached by chaining calls. Keep your original token if you need to switch more than once, or exchange for a new one.
      *
      * **Entitlement is checked LIVE, against your roles as they are right now** — not against a copy frozen into your token when it was minted. The requested value must be explicitly granted by a role's `assumable` field for that namespace: a POINT check against the one value requested, and a deliberately separate, explicitly-authored question from what the role's `data_scope` permits reading or writing. Holding broad `data_scope` reach in a namespace does NOT by itself grant assuming any value in it.
      *
-     * **What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that never vouched for it.
+     * **What is preserved, and what is not.** Every clause of your token that does not reference a requested namespace is preserved verbatim, as are all other claims (`partner_user_id`, `context_id`, mint attribution). Clauses that DO reference a requested namespace are kept only if they come from a role that authorized the new value. A role that does not authorize it loses all of its clauses touching that namespace — including any scoped to the value you already held. Assume into a value one role grants and you keep that role's reach, not the reach of roles that do not grant it.
      *
-     * The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. A fresh, independently-revocable `jti` is stamped on every call, and (except when the presented token predates jti support and has none to chain from) the token also carries a `root_jti` revocation-lineage claim so revoking the token you started from closes every value ever assumed from it. Uses the ordinary Vectros `{"message":...}` error shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses — this endpoint's caller is always Vectros-SDK code already holding a bearer token, never generic OAuth tooling.
+     * The re-minted token's `exp` is IDENTICAL to the presented token's — this call can never extend a session's life. An `st_*` token cannot be revoked: it ends at its expiry, and one that names a user is refused with 403 within about two minutes of that user being deleted or suspended. Errors use the ordinary Vectros `{"message":...}` shape, not the OAuth envelope `POST /v1/auth/token/exchange` uses.
      *
      * @param {Record<string, unknown>} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -3563,6 +3650,8 @@ export class AuthClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.assumeToken({
@@ -3597,7 +3686,7 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -3637,7 +3726,7 @@ export class AuthClient {
     }
 
     /**
-     * RFC 8693 OAuth 2.0 Token Exchange. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used in v1 — the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case, unaffected by this field. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape — its client is generic OAuth tooling, not the Vectros SDK. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
+     * OAuth 2.0 token exchange, modelled on RFC 8693, with differences: the request body is JSON (an OAuth library that sends a form body does not work with this endpoint and is answered `400`), a `subject_token` that fails verification is answered `401`, and an unknown issuer `404`. Trades a JWT issued by a third-party identity provider you've registered (`POST /v1/auth/issuers`) for a Vectros `st_*` scoped bearer token — no Vectros credential required to call this endpoint. The exchanged token's scope is resolved entirely server-side from the matched user's access profile; this endpoint accepts no caller-supplied scope, resource, or audience parameter (RFC 8693 §2.1's `resource`/`audience`/`scope` are not used: the registered `(issuer, audience)` pair alone pins the target tenant and app context). On a first-time login (no existing Vectros identity for this subject), two opt-in binding paths exist: `invite_token` (a `PENDING` sub-user invitation), and — if the registration declares one or more self-signup policies — `signup_type` (a brand-new user is created and bound to the policy's configured role). If `invite_token` is present at all, it is the ONLY path tried — a failed invite never falls through to self-signup. A first sign-in whose verified email has a pending invitation to this app context is not signed up either: it is refused with 403 until the user signs in with the `invite_token`. Neither field is required for a subject with an existing identity. If your issuer is registered against more than one app context (each via its own audience), `context_id` selects which one to target; omit it when your token's `aud` claim matches only one registered context — the common case. Uses the OAuth-standard error envelope (`{"error":..., "error_description":...}`, RFC 6749 §5.2), NOT this API's usual `{"message":...}` shape. The one exception is the per-IP `429`, which the edge returns before the request reaches this endpoint, in this API's rate-limit shape (`{"errorCode":"RATE_LIMITED",...}`).
      *
      * @param {Vectros.TokenExchangeRequest} request
      * @param {AuthClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -3649,6 +3738,8 @@ export class AuthClient {
      * @throws {@link Vectros.ContentTooLargeError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.auth.exchangeToken({
@@ -3680,7 +3771,7 @@ export class AuthClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: request,
+            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,

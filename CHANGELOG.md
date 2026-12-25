@@ -9,6 +9,460 @@ into each SDK package + mirror **and the `vectros-api-spec` repo**.
 
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## 1.0.0 — 2026-12-24
+
+**1.0.0 is the first stable release of the Vectros API and SDKs.** This release has breaking changes: they come
+first, grouped by area, each with what to do. Start with compliance retention, which deletes data, and the new prices under *Changed*.
+
+### Breaking changes
+
+- **Compliance retention: version history and read-access records are deleted at the end of the retention period by
+  default.** The period is about 7 years unless you set one. To keep them, choose Keep everything in the Developer Portal's
+  compliance-retention settings; kept records continue to be charged.
+- **Requests: send exactly one `Authorization` header.** A request that carries more than one is refused with `403`. To
+  migrate: remove the extra header.
+- **Batch requests: `items` and `ids` are required.** `POST /v1/records/batch` without `items`, and
+  `POST /v1/records/batch-get` without `ids`, answer `400`. An empty list still answers `200`. To migrate: always send the
+  list.
+- **Batch write: new item status `not_attempted`.** When a `best_effort` batch runs out of time, `POST /v1/records/batch`
+  now answers `200` and reports each item it did not start as `not_attempted` (error code `batch_time_limit`). Before, the
+  request could end in a `504` without results. Nothing is written or charged for such an item. `failed` counts it. To
+  migrate: send these items again.
+- **Unknown fields are refused on requests that start an action.** These requests answer `400` and do nothing when the body has
+  a field the API does not know; the message names the field. Before, the field was ignored. To migrate: correct the field's
+  name, or remove it. Of the create and update requests of resources, only those of schemas are strict too (next entry).
+  - `POST /v1/erasure-requests`.
+  - `POST /v1/admin/export`.
+  - `POST /v1/records/batch`, for the fields beside `items`. A field inside an item is treated as in a single create.
+  - `POST /v1/auth/token`, also inside `scope`. An `expiresInSeconds` below 1 is refused too; before, it meant 3600.
+  - `POST /v1/runs`, also inside `input` and `budget`.
+- **Schemas: unknown fields and capabilities are refused.** `POST /v1/schemas` and `PUT /v1/schemas/{id}` answer `400` and
+  write nothing when the body has a field the API does not know, or a `capabilities` key other than `auditHistory`,
+  `readAccessLog`, `strict`, `triggersEnabled`, `ttlEligible` and `validateReferences`; the message names it. Before, a misspelt
+  `writePolicy` was ignored, so the protection was not set. To migrate: correct the name, or remove it. You can
+  still send back a schema you read, and a capability key that a schema already stores stays accepted for that schema.
+- **Schemas: size limits.** A schema has at most 500 top-level fields and 1,000 enum values per field, and each description, display
+  name, enum label, render hint text and validation `pattern` has at most 4,000 characters. A write above a limit answers `400`. A stored
+  schema above a limit can still be read, and an update that does not make that part larger is accepted.
+- **Token exchange: three misspelt fields are refused.** `POST /v1/auth/token/exchange` answers `400` to a body with
+  `contextId`, `inviteToken` or `signupType`. Before, they were ignored. To migrate: send `context_id`,
+  `invite_token` or `signup_type`. Other unknown parameters are still ignored, as OAuth requires.
+- **`Vectros-Version` applies to more routes.** `POST /v1/scripts/execute` and the public record and search routes answer
+  `400` (`UNSUPPORTED_WIRE_VERSION`) to an unsupported value. To migrate: send a supported value, or no header.
+- **Trigger rules: separate create and update bodies.** `POST /v1/triggers` takes `TriggerRuleCreateRequest`, which needs
+  `name`, `scriptRef`, `fields` and `firingSource`, also with `?upsert=true`. `PUT /v1/triggers/{id}` takes
+  `TriggerRuleUpdateRequest`, in which every field is optional. An upsert that omits `manifest` for a rule that has one is
+  refused. To migrate: use the new type names and send the full rule to `POST`; send `manifest: []` to choose the default
+  operations; in the TypeScript and Java SDKs, pass the fields directly in the request instead of under `body`.
+  - In the TypeScript and Java SDKs, `firingSource.event` takes only `CREATE`, `UPDATE` or `DELETE`; it was any string. To
+    migrate: in Java, pass for example `FiringSourceRequestEvent.CREATE`; in TypeScript, a literal still works, and a `string`
+    variable needs a check or a cast. The API accepts the same values as before.
+- **`data_scope` is always a list in responses, and SDK types changed.** A value sent as a single value is returned as a
+  list. To migrate: read a list, and update TypeScript code that casts to the old types and Java code that uses them.
+  - In the SDKs, a scope's `data_scope` (`dataScope` on a token request) is a map of lists whose entries can be null.
+  - The `fields` of a public record and of a public copy, and a history entry's `sourceVal` and `targetVal`, can hold any
+    JSON value.
+  - An unrecognized `${{ }}` placeholder sent as a single value is refused (`400`), as in a list. A stored one is refused
+    when you send it back: correct it first.
+- **SDK types: some response fields are plain strings, and three parameters are required.** Nothing changes in what the API
+  sends or accepts.
+  - These response fields no longer have a fixed list of values, so a new value does not need a new SDK. Each field's
+    description names the values of today.
+    - Users and keys: `UserResponse.status`, `UserResponse.type`, `UserExistsResponse.status`, `ScopedKeyResponse.keyType`,
+      `ScopedKeyResponse.status`, `ScopedKeyResponse.userType`, `PingResponse.environment`, `PingResponse.principalType`.
+    - Records, documents and search: `RecordResponse.status`, `RecordResponse.indexMode`, `RecordResponse.indexStatus`,
+      `DocumentResponse.status`, `DocumentResponse.indexMode`, `DocumentResponse.indexStatus`, `DocumentExtraction.outcome`,
+      `IndexFailure.code`, `GeocodeStatusView.status`, `BatchWriteResult.status`, `BatchLookupResult.status`,
+      `SearchResult.sourceType`, `TruncationWarningEvent.reason`, `ModelDataVersionResponse.changeType`,
+      `TriggerFailureResponse.event`.
+    - Schemas and app contexts: `SchemaResponse.allowedSurfaces`, `SchemaResponse.fileProfile`, `SchemaResponse.indexMode`,
+      `SchemaResponse.stemming`, `SchemaResponse.storageProfile`, `PublicViewWindowStateDef.status`, `AppContextResponse.status`.
+    - Erasure, export, logs and usage: `ErasureRequestResponse.failureCode`, `ErasureRequestResponse.status`,
+      `SelfErasureResponse.status`, `ExportRequestResponse.scope`, `ExportRequestResponse.status`, `ExportManifest.format`,
+      `DeletionCertificate.kind`, `DeletionCertificateInitiator.type`, `DeletionCertificatePending.store`,
+      `DeletionCertificateResidual.store`, `ErasureCertificate.auditDisposition`, `ReadAccessLogResponse.action`, `LimitInForce.source`.
+  - A RAG result's `createdAt` is a string in every SDK. It was a date type in Python and Java.
+  - `email` and `contextId` of `userExistsByEmail`, and `confirm` of `deleteAppContext`, are required.
+  - To migrate: compare these response fields with the string instead of the constant. In TypeScript,
+    `Vectros.UserResponse.Status.Active` becomes `'ACTIVE'`; in Java, `UserResponseStatus.ACTIVE` becomes `"ACTIVE"`, and the
+    generated class of each field, with its `Visitor`, is gone. Handle a value you do not know. TypeScript code that copies such a value into a
+    request needs a check or a cast to the request's type, for example `Vectros.SchemaRequest.StorageProfile`. Parse
+    `createdAt` yourself, and always pass the three parameters.
+- **SDK types: on/off parameters, whole numbers and the idempotency key.** Nothing changes in what the API accepts.
+  - `includePayload` and `recent` of `listRecords`, and `includePayload` of `lookupRecords`, are booleans. They were strings.
+  - In Java, every `limit` of a list or lookup is an `Integer`; most were `Long`. So are the `version` of `getAgent` and
+    `deleteAgent` and the `near.radius` of `searchPublicRecords`, which were `Long`.
+  - In TypeScript, an operation that takes an `Idempotency-Key` has it as `idempotencyKey`. It was `"Idempotency-Key"`. In plain
+    JavaScript, the old name is no longer sent as the key: `restoreRecordVersion` and `restoreDocumentVersion` then run without a
+    key and give no error, the other operations answer `400`. Python and Java keep their names.
+  - To migrate: pass a boolean instead of `"true"`, in Java `100` instead of `100L`, and in TypeScript `idempotencyKey`
+    instead of `"Idempotency-Key"`.
+- **`auditDisposition` is removed from read-access log entries.** `retainUntil` is unchanged. To migrate: stop reading the
+  field; your compliance-retention setting decides when an entry is deleted.
+- **Usage report: `credits.breakdown.publicAccess` excludes public searches.** They are on the new
+  `credits.breakdown.publicSearch` line; `credits.used` is unchanged. To migrate: if you read `publicAccess` as your public
+  spend, add `publicSearch` to it.
+- **Lists and aggregates: a blank filter is refused.** These filters answer `400` when they are sent empty or with only
+  spaces: `folderId` on the record and document lists, `type` on the record list, `parentFolderId` on the folder list,
+  `contextId`, `userId`, `agentId` and `status` on the run list, `owner.userId` and `owner.scope` on
+  `POST /v1/records/aggregate`, and a `filter.<field>` value of only spaces on public search. Before, the filter was ignored
+  and the answer was wider than the one asked for. The same holds for these lists in a script. The `recent=true` record feed
+  still ignores every filter. To migrate: leave the filter out when you have no value for it.
+- **Schemas: `erasedWith` replaces `publicView.ownedBy`.** This schema field lists the subjects (`userId`,
+  `scope:<namespace>`) a record or typed document is erased with. It is required on a public type (`400`,
+  `ERASED_WITH_INVALID`). A request that sends `publicView.ownedBy` is refused (`400`, `PUBLIC_VIEW_OWNED_BY_INVALID`) unless
+  it is the stored value unchanged. `PUBLIC_VIEW_OWNED_BY_CHANGE_REFUSED` is removed. To migrate: send the same
+  list as `erasedWith`; a type stored with `publicView.ownedBy` keeps working until you do.
+- **Reserved names.** A write that adds one of these names is refused (`400`). To migrate: rename the field, key or tool.
+  - Any name that starts with `vectros`, in any letter case: a schema's fields, nested fields and lookup fields, and the
+    payload keys of a record, document, user or identity entity. Names already declared and keys already stored keep working,
+    also on a version restore.
+  - `textSource`, `ocrConfidence` and `ocrLowConfidenceWordRatio`, as filterable fields of a schema bound to documents.
+  - `userId`, `scopes`, `externalId` and `partnerUserId`, as payload keys of a record or document whose payload is stored
+    outside the row (a large payload, or a type with `storageProfile: LARGE_PAYLOAD`). A key already stored keeps working.
+  - An agent's script tool names that start with `vectros_`, in any letter case. An agent already stored with one keeps
+    running, but its next update or restore must rename the tool.
+- **Access profile update: send `scopes` or `roleIds`, not both.** An update or upsert with both answers `400`; it used to
+  keep the `scopes` and ignore the roles. To migrate: send only the one the profile should have.
+- **Schemas: two writes need more permission** (`403` otherwise).
+  - Writing an entity-surfaced schema from the `default` app context is for the account owner only. To migrate: use a root
+    API key, the account owner's sign-in, or a credential confined to another app context.
+  - Creating a `basedOn` variant that applies to a scope needs `schemas:u` as well as `schemas:c`. Existing variants are
+    unchanged. To migrate: add `schemas:u` to the credential.
+- **Handing out an `assumable` grant needs a credential that covers it** (`403` otherwise). This applies to assigning a role
+  that carries one, creating a scoped key for a profile that has one, changing the clauses of a role or profile that keeps
+  one, and adding an `identityOverrides` value to a profile that keeps one. To migrate: use the root API key, the account
+  owner's sign-in, or a user's credential whose own role has the same grant.
+- **Making a suspended profile or user active again needs a credential that covers what comes back** (`403` otherwise): the
+  clauses, `assumable` grants and `identityOverrides` values of the profile, or of every active profile the user has. A
+  credential bound to one app context cannot do it for a user who also has an active profile in another. To migrate: use the
+  root API key, the account owner's sign-in, or a user's credential that has the same permissions and values.
+- **Scoped API keys: a new key does not act as the account owner.** Every scoped key you create now carries a delegation
+  record, except a replacement that a key without one creates for itself. A key bound to the owner's user that carries
+  one cannot change the owner's user or access profile, and cannot revoke the owner's scoped keys (`403`). This was
+  already so for keys created with a root API key, in the Developer Portal, with the CLI or with `delegate-mint`. It now
+  also applies to a key created with a scoped token that names the owner's user, and to every key that a key with a
+  delegation record creates for itself. A key that acts as the owner today keeps doing so, and so does a replacement it
+  creates for itself. To migrate: make those changes with the root API key or in the owner's Developer Portal session.
+- **Schemas: a reference must name a lookup field of an entity type whose schema is in an app context.** A `reference` field
+  now finds that schema, and a schema write whose `targetField` is not a lookup field of the target's base schema answers
+  `400`. To migrate: name a lookup field, or add the lookup.
+- **Schemas: a field's numeric validation rules are whole numbers.** A schema write answers `400` when `min`, `max`,
+  `minLength`, `maxLength`, `step`, `multipleOf`, `minItems` or `maxItems` has a fraction or is an empty string. Before, the
+  fraction was cut off: `min: 0.5` was stored as 0, and `multipleOf: 0.01` as 0, which checks nothing. To migrate: send whole
+  numbers, and check the stored rules of any schema you wrote with a fraction.
+- **Schemas: a field id that has been sensitive stays sensitive.** After a sensitive field is removed from a schema, its stored
+  values stay masked with the same reveal permission, later history redacts them, and documents written afterwards keep them
+  out of search. These answer `400`: adding the field id again without `sensitive`, a new lookup on a removed one, and an update
+  that would leave more than 200 removed sensitive field ids. A field removed before this release is covered only if it was a
+  single-field lookup. To migrate: declare a field with a new id, and copy the values with a credential that may reveal them.
+- **Records: a `schemaId` must be the schema that applies to the record's owner.** When a scoped credential creates a record
+  with a `schemaId` that names another one, the answer is `400`. A root API key can still name any schema of the type. To
+  migrate: send `typeName` alone; the right schema is then used.
+- **File upload: `scopes` and `userId` must match the stored document.** `POST /v1/documents/upload` with an `externalId`
+  that names an existing document answers `400`, and stores nothing, when either differs from the document's. With a scoped
+  credential and no `userId`, `scopes: []` matches only a document without scopes that belongs to the credential's user. To
+  migrate: omit both fields if everyone who can read the document may read the new file; otherwise change the document's
+  ownership first, with a document update by a credential that may do so.
+- **Erasure: a request that would erase the account's only owner is refused.** `POST /v1/erasure-requests` answers `409` and
+  erases nothing. A request already accepted ends `failed` or `cancelled` with that reason. To migrate: transfer ownership
+  first.
+- **Documents, users and entities: a `schemaId` change must keep the sensitive fields.** Changing the `schemaId` of a document,
+  user or entity is refused with a `400` when the new schema does not mark as sensitive every field the current one does, or
+  when the current schema no longer exists. To migrate: use a schema that marks the same fields sensitive.
+- **Erasure: an empty or null `contextScope` is refused.** `POST /v1/erasure-requests` with `contextScope: []` or
+  `contextScope: null` answers `400` and erases nothing. Before, both meant every context. To migrate: leave
+  `contextScope` out to erase in every context.
+- **Search: a keyword query holds at most 64 different words.** Above that, a `TEXT` search, and a `HYBRID` search that sets
+  `textMode` to `AND`, `PHRASE` or `COMPLEX`, answers `400` (`SEARCH_TOO_MANY_WORDS`). A `HYBRID` search in `OR`, or with no
+  `textMode`, is still answered: the keyword part uses the beginning of the query, and the semantic part uses all of it. A
+  RAG question is never refused for its words. To migrate: shorten the query, or search with mode `HYBRID` and `textMode`
+  `OR`.
+- **Search: `COMPLEX` queries have stricter syntax.** These answer `400`: parentheses nested more than 10 levels deep; `NOT`
+  directly before another `NOT`; a `/` outside quotes, except inside a word such as `and/or`; a single quote, except an
+  apostrophe inside a word or a pair around a phrase without parentheses or double quotes; and a query that cannot be read,
+  such as one that ends in `AND`. To migrate: put such text in double quotes, and correct the operators.
+- **Search filters: a text range bound accepts fewer characters.** A text bound of `$gt`, `$gte`, `$lt` or `$lte` can only
+  contain letters, digits and `_ . : + - / @ , # & % =`; a bound such as `O'Brien` answers `400`. Exact values are not
+  affected. To migrate: use a bound without other characters.
+- **Search and RAG: a filter that is blank or of the wrong type is refused.** A blank `userId`, `scope`, `folderId`,
+  `rootFolderId`, `typeName`, `createdAfter` or `createdBefore`, and any filter of the wrong type, used to be ignored in some
+  cases, so the search ran without it and returned more than was asked for. It now answers `400` and names the filter. So does a
+  `limit`, `offset`, `minSimilarity`, `minTextRelevance` or `requireComplete` of the wrong type, and a filter sent beside
+  `search` on `POST /v1/rag`. A blank value inside `filters` still narrows nothing. To migrate: leave out a filter you have no
+  value for, and on `POST /v1/rag` put every filter inside `search`.
+- **Search and RAG: an unknown field is refused.** `POST /v1/search` and `POST /v1/rag` answer `400` for a field they do not
+  know, such as `type` or `user_id`, and name it; it used to be ignored. To migrate: correct the name, or leave the field out.
+- **Search and RAG: a search option that cannot be read is refused.** A `mode`, `textMode`, `slop` or `uniqueDocuments` of the
+  wrong type, a RAG `search.mode` that is not `TEXT`, `SEMANTIC` or `HYBRID`, a negative `slop`, and a `slop`, `limit` or
+  `offset` that is not a whole number answer `400`. The search used to run with the default or a rounded-down value. To migrate:
+  correct the value, or leave the option out.
+- **Search and RAG: a filter sent twice with different values is refused.** A named filter and the same key in `filters`, such as
+  `folderId` and `filters.folderId`, answer `400` unless both hold the identical value; only the named one was
+  applied. A `contentTypes` that names one type twice now narrows to it; it used to search both. To migrate: send each filter once.
+- **Search and RAG: a filter on `context_id` or `tenant_id` is refused.** It answers `400`; it used to be ignored, so a key that reads
+  every app context searched all of them. To migrate: leave it out, and use a key or token of one app context to search only that one.
+- **Chat, RAG and document ask: `maxTokens` must be a whole number of 1 or more.** Anything else answers `400`. A value above the
+  maximum is still lowered to it. To migrate: leave `maxTokens` out to get the default.
+- **Chat: an unknown role is refused.** A message whose role is not `system`, `user` or `assistant` used to be sent as an
+  assistant message; it now answers `400`. To migrate: use one of the three roles.
+- **Chat, RAG and document ask: `temperature` must be a number from 0.0 to 1.0, and so must `topP` on chat.** Anything else
+  answers `400`. To migrate: send a value in that range, or leave it out to get the default.
+- **Scripts: a name belongs to whoever pushed it.** Pushing a version onto a name, or deleting one of its versions, answers
+  `403` for any caller other than the key or user that pushed it, or your account's root key. A name with a `provisionedBy`
+  marker is exempt. To migrate: use the key that pushed the name, or your account's root key.
+- **Scripts: `GET /v1/scripts` returns a page only.** Its response type was a page or a single script version. The SDK list
+  method no longer has the `latest` parameter. To migrate: call `GET /v1/scripts/latest?name=<name>`, SDK
+  `scripts.getLatestScript(...)`, to get the newest version of a name. A direct HTTP request with `latest=true` still works.
+- **Data exports: the error codes of `POST /v1/admin/export` are now upper case**, like every other error code, and a refused
+  export now shows its code in the activity log (`GET /v1/admin/logs`). To migrate: compare `errorCode` with the new value.
+  - `audit_history_not_supported` is now `AUDIT_HISTORY_NOT_SUPPORTED`.
+  - `export_already_running` is now `EXPORT_ALREADY_RUNNING`.
+  - `export_daily_limit` is now `EXPORT_DAILY_LIMIT`.
+  - `export_concurrency_limit` is now `EXPORT_CONCURRENCY_LIMIT`.
+  - `export_unavailable` is now `EXPORT_UNAVAILABLE`.
+- **On/off query parameters accept only `true` or `false`.** The values are read in any letter case; anything else, such as
+  `?upsert=1` or an empty value, answers `400` naming the parameter. It used to count as `false` without a word. This applies to
+  `upsert`, `allowClear`, `confirmUntyped`, `restore`, `purge`, `includeContent`, `includeRetired`, `includeSource`, `latest`,
+  `errorsOnly`, `recent` and `includePayload`, also when a script passes them and on a request that does not use the parameter.
+  To migrate: send `true` or `false`, or leave the parameter out.
+- **Token exchange: an invited person must complete the invitation.** A first sign-in whose verified email has a pending
+  invitation into the app context, even an expired one, answers `403 invalid_grant` instead of signing the person up. An
+  `invite_token` is accepted only from the person it invites. To migrate: send the `invite_token` with that sign-in, resend
+  the invitation, or delete the pending user.
+- **Token exchange: an email your identity provider marks unverified does not match an invitation.** By default, a first
+  sign-in marked `email_verified: false` does not bind to the pending invitation for that address, and a self-signup does not
+  store that email. To migrate: to keep matching it, set the new `emailVerifiedCheck` to `off` on the issuer. It also takes
+  `refuse_explicit_false` (the default) and `require_true`.
+
+- **Handing out rights is checked more strictly.** When a scoped credential grants scopes, through a role, access profile,
+  invite, scoped key or trigger rule, two kinds of grant that passed before are now refused (`403`):
+  - Your own clause names a dimension, such as `scope:org`, and the granted clause has it only through a `"*"` default. This
+    does not apply where your own clause allows both `${{ any }}` and `null` for that dimension. To migrate: name the
+    dimension in the granted clause, with values your own clause allows.
+  - Your own action has the type or name `*`, such as `records:r:*`, and the granted action has another type or none. `*` is
+    not a wildcard there. To migrate: let someone who holds the action without a type (`records:r`) grant it.
+
+  Root API keys are not affected. Grants already stored keep working. They are checked again when their scopes are next
+  written, when they are given to someone (a profile, an invite sent again or a new scoped key), and at every save of a
+  trigger rule.
+
+### Added
+
+- **Hosted MCP connectors: `/v1/connectors`.** Create and manage an app context's hosted MCP connector, through which an MCP
+  client such as Claude reaches that context. Pro plan and above; a create, a change or a delete costs 40 milli-credits.
+  - **Access.** A member needs `mcp-connect` in a scope clause's `granted_capabilities` to sign in. `posture: full`, or a
+    tool that writes data, requires a root API key. A connector session cannot create a credential or a member invite, create
+    or change a trigger, or create, change or delete a script (`403`).
+  - **Identity provider.** Register the connector's `idpCallbackUrl` as the redirect URI on its OAuth client. `idp.audience`
+    is required unless the registered issuer's audience is the connector's `idp.oauthClientId` (`400`).
+  - **Client secret.** `PUT` and `DELETE /v1/connectors/{connectorId}/idp-client-secret` set and remove the secret of a
+    `confidential` client. It is never returned, and it is removed with the connector. Both need a root API key or, on a
+    connector with no tool that writes data, the provisioning capability.
+  - **Oversight.** List or end members' sessions, and see what was done through a connector in `actingVia` in your version
+    history and read-access log. `GET /v1/admin/access-log` can be filtered by `actingViaKind`.
+- **Count and aggregate records: `POST /v1/records/aggregate`.** Counts the records of a type, with `sum`, `min`, `max`,
+  `avg` and a count per value. The result is exact, or a stated lower bound with a `nextCursor`. It is billed as reads. SDK:
+  `records.aggregateRecords(...)`.
+- **Restore a record or document from its version history.** `POST /v1/records/{id}/restore` and
+  `POST /v1/documents/{id}/restore` bring back the state of a stored version; a deleted item comes back as a new item.
+  `GET /v1/documents/{id}/stored-copies` lists the replaced copies of a document's text or file that can still be restored.
+- **Backfill a schema's existing records: `POST /v1/schemas/{id}/backfill`.** Applies a schema's lookups and search settings
+  to records that already exist, in the background, charged per record changed. A schema save can start one with
+  `startBackfill`. SDK: `backfill`, `getBackfill` and `stopBackfill`.
+- **Schemas: typed objects and array shorthands.** An `object` field, or an `array` of `object`, can declare the `fields`
+  inside it, and `string[]` and the other array forms are accepted as a `fieldType`.
+- **`erasedWith` on any record or document type.** When any one of the listed subjects is erased, every record and typed
+  document of the type that carries it is deleted, even if it also carries another owner. A new record must carry a value for
+  each listed dimension (`400`, `ERASED_WITH_VALUE_MISSING`).
+- **Data exports for end users: `/v1/me/export`.** End users can export their own data once every 24 hours. It is off until
+  you set `allowSelfExport` on the app context.
+- **Data exports: choose what they hold.** `includeTypes` limits an export to the record types you name.
+  `excludeFromPersonExport` (schema) and `excludeUntypedFromPersonExport` (app context) leave data out of a person's export.
+- **Public search: `highlight` and `stemming`.** Both are `true` or `false` on `GET /v1/public/search`, need `q`, and are
+  refused in a `semantic` search. The search's charge is unchanged.
+  - `highlight=true` adds `highlights` to each result: the matched words in its searchable public text fields, as
+    `[start, end]` offsets in UTF-16 code units, at most 50 per field. The larger response counts toward data transfer. SDK:
+    `PublicRecordResponse.highlights`.
+  - `stemming=true` also matches other forms of the words of `q` (`dog` finds `dogs`); `false` matches them as written. Left
+    out, a `text` search stems and a `hybrid` one does not, as before.
+- **Amazon Ergo (`amazon-ergo-1`) on paid plans.** Chat, RAG, document ask and agent runs can name it, and
+  `GET /v1/models` lists its rates. It ignores `temperature` and caches prompts automatically. It can reason before
+  it answers; that reasoning counts against `maxTokens` and is billed as output.
+- **Scripts: `wireVersion`.** Each script version records the API version it was pushed against, and every run of it receives
+  `vectros.*` responses in that version's shapes.
+- **`GET /v1/admin/access-log`: `coverage`.** For one app context, the first page says when read-access logging was off, for
+  its default and for each type with its own setting, as far as its retained history shows.
+- **`GET /v1/usage`: new lines.**
+  - `search.publicQueries` counts the searches made with a public app key, by mode, each with its count and credits, for the
+    account and for each app context. A public search answered from the cache is a public cache hit, on `publicAccess`.
+  - `credits.breakdown` adds `publicSearch`, `schemaBackfill` and `recoveryCopies`.
+  - `limits.geocodeLookupsPerDay` is the daily address-lookup limit in force for each environment and where it comes from.
+    `geocoding.lookupsTodayLive` and `geocoding.lookupsTodayTest` are the lookups made so far today (UTC).
+
+### Changed
+
+- **Longer model calls and agent runs cost more.** The platform fee of a chat, RAG or document-ask call is now 0.2
+  credits up to 30 seconds, then 2 credits per 5 minutes of the call's duration (it was 0.2 credits up to 60 seconds,
+  then 1 credit per 5 minutes). Agent run time is now 2 credits per 5 minutes (it was 1).
+- **Agent runs: model calls are charged the token counts the model provider reports.** Some calls, mostly in runs without tools,
+  were charged from a higher estimate. An estimate now stands in only for a count the provider did not report.
+- **Chat, RAG and document-ask: when text was delivered but the model provider sent no token count, the call is charged an
+  estimate** from the text sent and the text delivered. For a stream that was cut off, that is less than before on
+  `claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5` and `claude-opus-5-5`. For a call that ended normally, missing output used
+  to be charged as zero. A count the provider reports is charged as reported.
+- **Keeping replaced and deleted copies for recovery is charged once, when the copy is made.** The price is 1 credit per 100
+  MB for the default window of 35 days, 2.5 credits for 90 days, 5 for 180 and 10 for 365. It is on
+  `credits.breakdown.recoveryCopies`. With a window of `0`, a copy
+  is not charged and is removed, usually within a day or two.
+- **Storage charges.** Deleting a record, document, user or entity ends the storage charge for it, and so does the automatic
+  removal of a document whose upload never arrived or of an unattached public image. An increment that makes a record larger
+  is charged for the growth. Large version-history entries are stored compressed, so new ones cost less to store.
+- **Read-access logging of search and RAG results.** Search and RAG results now follow a type's own `readAccessLog` setting,
+  for records and documents, as other reads do. Before, only the app context's default applied. If a type sets it to true, each
+  of its results is now logged and charged as a logged read; if it sets it to false, none is.
+- **Chat, RAG and document ask: a limit on requests in progress**, set by plan (Free 5, Starter 15, Pro 30, Scale and
+  Enterprise 50). One more to `/v1/chat`, `/v1/rag` or `/v1/documents/{id}/ask` is refused with `429` (`RATE_LIMITED`,
+  `limitType` `concurrency`). Retry after `Retry-After`.
+- **Address geocoding: the daily limit is set by plan** (1,000 a day on Starter and Pro, 2,500 on Scale, 5,000 on Enterprise)
+  and can be raised on request. The Developer Portal shows the limit and today's lookups.
+- **Emails Vectros sends for you: a daily limit on Free, Starter and Pro**, per environment and UTC day (50, 200 and 500).
+  Scale and Enterprise have no daily limit. Past it, `createInvite` and `resendInvite` with `sendEmail` true answer `429`
+  (`INVITE_EMAIL_DAILY_LIMIT`) and change nothing. Emails about a user's own account deletion or data export are counted
+  separately, with the same numbers: past them the deletion or export goes on without the email. On every plan, one user gets
+  at most three emails a day that say their account deletion is scheduled.
+- **Public reads: the edge limit is 9,000 requests per 5 minutes from one network address** (was 3,000). For public media it
+  is 15,000.
+- **`POST /v1/scripts/execute`: a script has up to 25 seconds** (was 15). One that runs out of time answers `504` with
+  `errorCode: "TIMEOUT"` and commits nothing. A `504` without that `errorCode` has an unknown outcome: check what the script
+  would have written before you retry.
+- **Keyword search ranks by how rare your search words are across all of the content being searched**, so the order of
+  results can change. Hybrid search also keeps fewer weak keyword matches at its default relevance floor.
+- **A record's search mode follows its type's `indexMode`**, unless the record was created with its own. When the type's
+  changes, each record that follows it moves to the new mode the next time it is written, or with a backfill of the type.
+- **An `Idempotency-Key` is scoped to the app context as well as the credential.** A retry of a request first sent before the
+  upgrade runs again instead of replaying.
+- **An erasure keeps a record schema that remaining rows still use**, and counts it in `perContext[].schemasKeptInUse`. It still
+  carries the erased subject's id until you delete it. In a type with more than 10,000 records the check cannot finish, and the
+  schema counts as in use.
+- **`DELETE /v1/schemas/{id}` succeeds for a variant (`basedOn`) that no record, document, user or entity uses.**
+- **Exports and erasure.** When an erasure or an app-context deletion completes, an export made before it that the
+  deletion covers stops returning download URLs (`failureReason: "revoked_after_erasure"`); a URL already issued expires within 15
+  minutes. Start a new export to get the data as it is now.
+- **Deleting a user can also delete that person's Developer Portal sign-in.** When `DELETE /v1/users/{id}`, or an erasure of
+  a user, removes someone's last account membership, their portal sign-in and profile are deleted, usually within minutes. A
+  sign-in that another account uses, or that has been disabled, is kept. The deletion waits while the account, its tenant or
+  the person is suspended. To return, the person signs up again; a pending invitation still works.
+- **An upsert that sends a sensitive field you cannot read is always an ordinary update.** With `?upsert=true`, unchanged
+  content is not written and not charged. When the credential has no reveal scope (`records:s`, `entities:s` or `users:s`) and
+  sends a value for a sensitive field, the item is now written also when nothing changed: it is charged, its version goes up,
+  triggers run, and a stale `expectedVersion` gives a `409`. To avoid that, send the field back as `[redacted]`, which keeps
+  the stored value, or change single fields with `PATCH`.
+- **Version history without the reveal scope.** A credential that may update an item and has no reveal scope is no longer shown
+  version-history entries that changed only sensitive values. A credential that can only read, or that has the reveal scope,
+  sees every entry, so audit with one of those. The stored history does not change.
+- **`/v1/records/lookup` returns no public copies.** Read them through the public read routes.
+- **The CLI bootstrap credential may append membership levels to a namespace**, except one a root API key removed (`403`,
+  `MEMBERSHIP_LEVEL_REMOVED`). An existing namespace first needs one update of its `membershipLevels` with a root API key
+  (`403`, `MEMBERSHIP_LEVEL_HISTORY_UNKNOWN`).
+- **Maintenance pauses.** While only writes are paused, reads are served and not counted toward your usage. A read that must
+  write, such as an access-logged one, answers `503` (`WRITE_FROZEN`). Inference and public reads are refused.
+- **Temporary failures.** A temporary failure to validate an API key answers `500` instead of `403`.
+  `POST /v1/auth/token/assume` and `POST /v1/runs` answer `503` when token verification is briefly unavailable; retry the
+  same request.
+- **Undocumented request fields may be refused later.** Some requests ignore a field or query parameter that is not
+  documented for them. From this release on, a route may start to refuse one with `400`, and this is not treated as a breaking
+  change. Send only documented fields. A field you read from a resource and send back in its `PUT` is not affected. One
+  exception: an access profile with a single role is returned with `roleIds` and the deprecated `roleId`; send back `roleIds`
+  alone.
+- **Issuer approval: an issuer that many organizations share is not approved.** This applies to Google's, for example, when
+  you ask for approval of a registration (`requestIssuerApproval`). Register it with `restrictedToDomain`, or register an
+  identity provider of your own.
+- **Descriptions corrected: an invalid, revoked or expired credential answers `403` with `errorCode` `INVALID_KEY`.** `401`
+  with `UNAUTHORIZED` means that the `Authorization` header is missing. The behavior is unchanged.
+- **Description corrected: `POST /v1/auth/token/exchange` is modelled on RFC 8693.** It takes a JSON body only, so an OAuth
+  library that sends a form body does not work with it. The behavior is unchanged.
+- **`errorCode` is an open set.** New values may be added in any release. Handle a code you do not know as you handle its HTTP
+  status.
+- **SDKs: 15 operations are no longer repeated automatically.** After a `429`, wait the seconds in `Retry-After`, if it is sent,
+  and send the request again. After a `408`, a `5xx` or no answer, the request may have worked.
+  - These take an `Idempotency-Key`, and sending the request again with the same key is safe: increment a record, restore a
+    version of a record, restore a version of a document, run a script (a run that failed is run again), create a publishable
+    key, start an agent run (if the first request started a run, the repeat is answered `409` with that run's id).
+  - These do not, so check before you send the request again: write a batch of records, create a scoped key, store a new version
+    of a script or of an agent, create or resend an invitation, and a person's request to erase or export their own data.
+  - `POST /v1/erasure-requests` does not either. You cannot look up a request whose answer you lost: send it again.
+- **TypeScript SDK: a request that times out now throws `VectrosTimeoutError`.** It threw a plain `VectrosError`. The new error
+  still passes `instanceof VectrosError`. Check for it before `VectrosError`. If your code checks the message for `timeout`,
+  check for `VectrosTimeoutError` instead.
+- **TypeScript SDK: broken JSON in an answer is now a clear error.** This is about an answer sent as `application/json` whose
+  text is not valid JSON. With a `200`, the call returned an object with `ok: false`; it now throws a `VectrosError` with the
+  text in `body`. With an error status, the error had no status; it now has the status, the text in `body` and its usual class,
+  for example `BadRequestError` for a `400`. A `200` with another content type still returns the object with `ok: false`.
+- **TypeScript and Java SDKs: the ids `.` and `..` are refused** before the request is sent: in TypeScript with a `VectrosError`,
+  in Java with an `IllegalArgumentException`.
+- **Java SDK: `_getUnknown()` returns the content of a stream event that the SDK does not know.** It threw a
+  `NullPointerException`.
+- **Java SDK: a stream now throws a `VectrosApiException` when the connection is lost before the end.** The loop ended as if the
+  answer were complete. Catch it around your loop and treat the answer as incomplete. Code that catches only
+  `VectrosApiApiException` does not catch it. Keep checking that the last event arrived too, for example `done`: a stream can
+  also end without it and without an exception.
+- **An agent's `records_query` tool lists `recent` and `includePayload` as booleans.** The text `true` or `false` still works.
+
+### Fixed
+
+- **Masked sensitive values sent back on an update.** An update that sent a sensitive field back as `[redacted]` stored that
+  text in place of the real value. The stored value is now kept. `[redacted]` is no longer accepted as a new value for a
+  sensitive field (`400`). A value that was already replaced is not restored: write it again.
+- **Search: missing results in `HYBRID` mode.** A hybrid search made with a scoped or public key returns every keyword match
+  that belongs in the answer; some could be left out.
+- **Search: queries that failed.** These failed a `TEXT` search and lost the keyword part of a `HYBRID` one, and now work:
+  - in `OR`, `AND` and `PHRASE`: the words `AND`, `OR`, `NOT` or `IN` in capitals, punctuation alone, a backtick, and a word
+    that starts with `<` or `>` (the two characters are ignored);
+  - in `OR`, `AND` and `COMPLEX`: words separated by a no-break space or another special space;
+  - in `COMPLEX`: a word with an apostrophe, such as `don't`.
+- **Search: long text.** Semantic search covers the full text of content written without spaces, such as Chinese, Japanese
+  and Thai; long passages could be cut off. The wider passage returned with a result, which also grounds AI answers, comes
+  from the right part of a long document or record. Existing content gains both the next time it is re-indexed.
+- **Search: recent changes are found.** A record saved or edited while it is being indexed appears with its latest content. A
+  change to a document's owner, scope, folder or text during indexing reaches search. A later change to a file uploaded with
+  `storeText: false` keeps its text in search.
+- **Public search: copies of a `projection` type use that type's `stemming`** (a variant's copies use the variant's), not the
+  account's default. An existing copy changes when it is next written or republished. A later change to the type's `stemming`
+  re-indexes its public copies in the background, and each copy rewritten is billed as a record write.
+- **Unfiltered lists.** A credential whose read clause allows `${{ any }}` (or the `null` sentinel) on every dimension it
+  names can list records, documents, folders and entities, and aggregate records, without a filter.
+- **`scopes` can be sent back as you read them.** A trigger rule's `scopes`, in responses and data exports, use the public
+  names `userId` and `null`, so a `PUT` accepts them. A `PUT` that sends a role's `scopes` back unchanged is not charged as a
+  setup operation.
+- **`POST /v1/scripts/execute`: a fault during the commit no longer frees the `Idempotency-Key`.** A retry with the key could run
+  the script a second time. The key now keeps the first answer: the script's `200` if its writes were committed, or
+  `500 EXECUTION_OUTCOME_UNKNOWN` if that is not known.
+- **`GET /v1/admin/logs` accepts `method=PATCH`.**
+- **Indexing is no longer charged again after a failed attempt.** When the platform re-indexed an item whose text had not
+  changed and the first attempt failed, the retry was charged. It no longer is.
+- **Scripts: a script that times out is charged for at most its limit when a trigger runs it (30 seconds) or an agent calls it
+  as a tool (10 seconds)**, as with `POST /v1/scripts/execute`. Time spent waiting for the script to stop could be added. A
+  trigger's span still includes the work around the script.
+- **Image colors.** JPEG photos with an embedded color profile, such as iPhone photos, were published with colors that were
+  too strong. Upload an affected photo again to correct it.
+- **Data exports include the text of documents created from text.** Every export left it out and still said `complete: true`.
+  It is now under `text/` in the archive (`kind` `text` in the manifest). Each text counts as at least 8,000 bytes toward the
+  export's charge and your plan's export size limit. If you exported text documents before, export them again.
+
+### Security
+
+- **A suspended user's scoped tokens stop working** within minutes, on every route that reads or writes your data, inference
+  included (`403`); a run started with one stops at its next step. Setting the user back to `ACTIVE` makes them work again.
+- **The account owner's scoped API keys can be deleted only by the owner.** `DELETE /v1/admin/keys/scoped/{keyId}` answers
+  `403` to any credential except the root API key, a scoped API key bound to the owner, or the owner's Developer Portal
+  sign-in. That sign-in also counts as the owner's own credential on the routes only the owner may use for their own user and
+  access profiles.
+- `POST /v1/documents/{id}/ask`: a credential bound to one app context gets `404` for a document outside it. A root API key can
+  still ask about a document in any context.
+- **An identity provider registration refuses an issuer that belongs to Vectros** (a Vectros sign-in pool or a Vectros token
+  issuer), with `400`.
+
 ## 0.53.0 — 2026-12-11
 
 ### Breaking changes

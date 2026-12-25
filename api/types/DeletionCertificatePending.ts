@@ -5,18 +5,9 @@
  */
 export interface DeletionCertificatePending {
     /** `searchIndex` (the search index storage) or `vectorIndex` (the vector index and the text passages kept for retrieval). */
-    store?: DeletionCertificatePending.Store | undefined;
+    store?: string | undefined;
     /** How many days after `completedAt` a copy can survive. */
     days?: number | undefined;
     /** A UTC date: the latest date a copy can survive until. */
     latestSurvivalDate?: string | undefined;
-}
-
-export namespace DeletionCertificatePending {
-    /** `searchIndex` (the search index storage) or `vectorIndex` (the vector index and the text passages kept for retrieval). */
-    export const Store = {
-        SearchIndex: "searchIndex",
-        VectorIndex: "vectorIndex",
-    } as const;
-    export type Store = (typeof Store)[keyof typeof Store];
 }

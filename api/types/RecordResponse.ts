@@ -14,7 +14,7 @@ export interface RecordResponse {
     typeName?: string | undefined;
     /** Identifier of the schema this record was validated against. */
     schemaId?: string | undefined;
-    /** The version of the governing schema at the moment this record was written. The schema version increments on every schema edit, but a record keeps the version it was stamped with at write time even after the schema evolves — so you always know which schema shape the payload conforms to. Null for a record created without a schema. */
+    /** The version of the governing schema at the moment this record was written. The schema version increments on every schema edit, but a record keeps the version it was stamped with at write time even after the schema evolves — so you always know which schema shape the payload conforms to. */
     schemaVersion?: number | undefined;
     /** Your own stable identifier for this record. Immutable, and unique within your account, context, and record type. Null if the record was created without one. */
     externalId?: string | undefined;
@@ -27,7 +27,7 @@ export interface RecordResponse {
     /** True when THIS response returned only a PARTIAL payload — a large record's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (which is also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete. To get the full payload, fetch the record by id (`GET /v1/records/{id}`) or pass `includePayload=true`. To UPDATE such a record, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear the omitted fields unless you pass `?allowClear=true`. It is also true when the full payload could not be read for this response (a list, lookup or batch get with `includePayload=true`, a by-id read, or a create that returns an existing record); read the record by id again to get it. Null (omitted) when the payload is complete. */
     payloadPartial?: boolean | undefined;
     /** Record lifecycle status. `ACTIVE` records are live and searchable; `ARCHIVED` records are retracted from search and recall while kept stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` (set `status` back to `ACTIVE` to restore). */
-    status?: RecordResponse.Status | undefined;
+    status?: string | undefined;
     /** Identifier of the folder grouping this record. A folder can group both records and documents together. */
     folderId?: string | undefined;
     /** Identifier of the owning user (a Vectros-assigned UUID). Set automatically from the calling token's identity when the token carries a user identity. */
@@ -35,10 +35,10 @@ export interface RecordResponse {
     /** The record's scope ownership as canonical `namespace:value` entries (at most 2). `org` and `client` are reserved namespace names, registered like any other; others are namespaces you registered yourself. Set at creation, either explicitly or automatically from the calling token's identity. Empty for a record owned by a user alone (or unowned). Filter lists by these values with `?scope=`. */
     scopes?: string[] | undefined;
     /** Search-index status. PENDING_INDEX means the record is queued for indexing. INDEXED means indexing is complete and it is searchable via `POST /v1/search`. Keyword (TEXT) matching is immediate the moment a record is INDEXED. In practice the semantic (vector) index is normally immediately queryable too — if a search still misses a record you just wrote, suspect your account's rate limit before indexing lag: a rate-limited request (including a retry the SDK made on your behalf) can silently take some time to actually run, which looks identical to "my data isn't there yet." A freshly indexed record that matches a HYBRID or RAG query's keywords can surface without waiting on the vector index, on a best-effort basis that is not guaranteed. A query that can only match a record semantically (a `mode: SEMANTIC` search, or a HYBRID/RAG query sharing no words with the record) has no such fallback. SKIPPED means the record had no indexable text (e.g. only non-searchable fields populated) so there was nothing to index — it is stored and retrievable, just not full-text/semantic searchable until a searchable field is filled in; not an error. A record with no indexable text but a readable `geo` location is indexed by its location and ends INDEXED; a `$near` search finds it (it has no text for a query to match). This does not apply when its `indexMode` is SEMANTIC: such a record ends SKIPPED and no search finds it. FAILED means indexing hit an error — the record is still readable but not searchable. Null for a store-only record (`indexMode` NONE), which has no indexing to track. */
-    indexStatus?: RecordResponse.IndexStatus | undefined;
+    indexStatus?: string | undefined;
     indexFailure?: Vectros.IndexFailure | undefined;
     /** The record's resolved search-index mode: the per-record override if set, otherwise the schema's type-level default, otherwise NONE. HYBRID, SEMANTIC, and TEXT make the record searchable; NONE is store-only. */
-    indexMode?: RecordResponse.IndexMode | undefined;
+    indexMode?: string | undefined;
     /** Read-only. For each `geo` field that is filled from an address (`geocode.from` on the schema), how its coordinates were obtained, keyed by field id. Absent when the record's type fills no field from an address. Geocoding runs only on a paid plan, while the Geocoding waiver is signed for the tenant. */
     geocodeStatus?: Record<string, Vectros.GeocodeStatusView> | undefined;
     /** Identifier of the API key or scoped token that created this record (for example, `key_abc123` for an API key). */
@@ -49,35 +49,10 @@ export interface RecordResponse {
     updatedAt?: string | undefined;
     /** Optimistic-concurrency version. Pass this value back as `expectedVersion` on a later update to avoid silently overwriting a concurrent change — the update is rejected with 409 VERSION_CONFLICT if the record changed in the meantime. Incremented on every successful write. */
     version?: number | undefined;
-    /** The record's absolute expiry as an ISO-8601 UTC timestamp, when a TTL is set — the record is automatically deleted at (or shortly after) this time. Null when the record has no expiry. */
+    /** The record's absolute expiry as an ISO-8601 UTC timestamp, when a TTL is set — the record is automatically deleted some time after that moment. Null when the record has no expiry. */
     expiresAt?: string | undefined;
     /** The record's public identifier, present only when its type is public (the schema declares publicView). Stable and opaque: anonymous public reads address the record by this value, never by its id. */
     publicId?: string | undefined;
     /** Whether the record is published, present only when its type is public: PUBLISHED when it is ACTIVE, unexpired and matches the type's publishWhen; otherwise UNPUBLISHED. Anonymous reads also need the tenant's public access, a public budget and public serving open to the account. */
     publicState?: string | undefined;
-}
-
-export namespace RecordResponse {
-    /** Record lifecycle status. `ACTIVE` records are live and searchable; `ARCHIVED` records are retracted from search and recall while kept stored, retrievable by id, findable by structured-field lookup, and listed by `GET /v1/records` (set `status` back to `ACTIVE` to restore). */
-    export const Status = {
-        Active: "ACTIVE",
-        Archived: "ARCHIVED",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
-    /** Search-index status. PENDING_INDEX means the record is queued for indexing. INDEXED means indexing is complete and it is searchable via `POST /v1/search`. Keyword (TEXT) matching is immediate the moment a record is INDEXED. In practice the semantic (vector) index is normally immediately queryable too — if a search still misses a record you just wrote, suspect your account's rate limit before indexing lag: a rate-limited request (including a retry the SDK made on your behalf) can silently take some time to actually run, which looks identical to "my data isn't there yet." A freshly indexed record that matches a HYBRID or RAG query's keywords can surface without waiting on the vector index, on a best-effort basis that is not guaranteed. A query that can only match a record semantically (a `mode: SEMANTIC` search, or a HYBRID/RAG query sharing no words with the record) has no such fallback. SKIPPED means the record had no indexable text (e.g. only non-searchable fields populated) so there was nothing to index — it is stored and retrievable, just not full-text/semantic searchable until a searchable field is filled in; not an error. A record with no indexable text but a readable `geo` location is indexed by its location and ends INDEXED; a `$near` search finds it (it has no text for a query to match). This does not apply when its `indexMode` is SEMANTIC: such a record ends SKIPPED and no search finds it. FAILED means indexing hit an error — the record is still readable but not searchable. Null for a store-only record (`indexMode` NONE), which has no indexing to track. */
-    export const IndexStatus = {
-        PendingIndex: "PENDING_INDEX",
-        Indexed: "INDEXED",
-        Skipped: "SKIPPED",
-        Failed: "FAILED",
-    } as const;
-    export type IndexStatus = (typeof IndexStatus)[keyof typeof IndexStatus];
-    /** The record's resolved search-index mode: the per-record override if set, otherwise the schema's type-level default, otherwise NONE. HYBRID, SEMANTIC, and TEXT make the record searchable; NONE is store-only. */
-    export const IndexMode = {
-        Hybrid: "HYBRID",
-        Semantic: "SEMANTIC",
-        Text: "TEXT",
-        None: "NONE",
-    } as const;
-    export type IndexMode = (typeof IndexMode)[keyof typeof IndexMode];
 }

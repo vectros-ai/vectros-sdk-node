@@ -10,10 +10,10 @@ export interface PingResponse {
     status: string;
     /** Identifier of the account this credential authenticates under. */
     tenantId: string;
-    /** The environment that served this response. */
-    environment: PingResponse.Environment;
+    /** The environment that served this response: `staging` or `production`. */
+    environment: string;
     /** The kind of credential you authenticated with: `root_key` = an unscoped `sk_*` API key; `scoped_key` = an `ssk_*` API key with a bound access profile; `token` = a short-lived `st_*` token (its expiry is in `tokenExpiresAt`). */
-    principalType: PingResponse.PrincipalType;
+    principalType: string;
     /** Stable identifier for your credential. For `sk_*` and `ssk_*` keys this is the key id; for `st_*` tokens it is the token's JWT id (`jti`), which is unique per mint — two tokens minted for the same user report different values. */
     principalKeyId: string;
     /** The label you set on the originating `sk_*` or `ssk_*` key. Omitted when no label is set, or when the credential is an `st_*` token. */
@@ -25,20 +25,4 @@ export interface PingResponse {
     tokenExpiresAt?: number | undefined;
     /** The version of the API surface this server publishes, the same version number as the SDKs generated from it. The number moves when a release is cut, not with every change: until the SDK for a version is published, the surface under that number can still change. Compare it with your SDK's version: a server ahead of your SDK may offer operations and fields your SDK does not have yet. It is not the wire-contract version, which this response carries in its `Vectros-Version` header. Omitted when the server cannot tell. */
     apiVersion?: string | undefined;
-}
-
-export namespace PingResponse {
-    /** The environment that served this response. */
-    export const Environment = {
-        Staging: "staging",
-        Production: "production",
-    } as const;
-    export type Environment = (typeof Environment)[keyof typeof Environment];
-    /** The kind of credential you authenticated with: `root_key` = an unscoped `sk_*` API key; `scoped_key` = an `ssk_*` API key with a bound access profile; `token` = a short-lived `st_*` token (its expiry is in `tokenExpiresAt`). */
-    export const PrincipalType = {
-        RootKey: "root_key",
-        ScopedKey: "scoped_key",
-        Token: "token",
-    } as const;
-    export type PrincipalType = (typeof PrincipalType)[keyof typeof PrincipalType];
 }

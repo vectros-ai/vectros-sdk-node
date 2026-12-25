@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the primary rate. `rows` counts logged reads and `rowCredits` is what they were charged.
+ * PHI read-access logging metering. `storageBytes` is the retained read-access-log storage, billed at the primary rate. `rows` counts logged reads and `rowCredits` is what they were charged, in milli-credits.
  */
 export interface ReadAccessSection {
     storageBytes?: Vectros.StorageEntry | undefined;

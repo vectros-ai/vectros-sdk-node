@@ -10,9 +10,9 @@ export interface EntityRequest {
     name?: string | undefined;
     /** Lifecycle status of the entity, which you set and read back. `SUSPENDED` records your own intent to retire the entity; the platform does not enforce it — a suspended entity can still be read, updated, and referenced by other records. Enforce it in your own application if you need it to have an effect. */
     status?: EntityRequest.Status | undefined;
-    /** Free-form key-value attributes to store with the entity. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the stored payload unchanged. */
+    /** Free-form key-value attributes to store with the entity. On update, the supplied object replaces the stored payload in full (it is not key-merged); omit it to leave the stored payload unchanged. A field the schema marks sensitive reads as `[redacted]` without the reveal scope: sent back as `[redacted]` on an update it keeps its stored value, and where there is no stored value it is refused with `400`. */
     payload?: Record<string, unknown> | undefined;
-    /** Optional ID of a record schema (created via `POST /v1/schemas`) that governs payload validation and lookup indexing for this entity, and must belong to your account. */
+    /** Optional ID of a record schema (created via `POST /v1/schemas`) that governs payload validation and lookup indexing for this entity, and must belong to your account. It can only change to a schema that marks as sensitive every field the current schema marks as sensitive; otherwise the update is refused with a `400`. */
     schemaId?: string | undefined;
     /** The entity's parent ownership edges, each as `<namespace>:<value>` (for example `org:6ba7b810-...`). At most two parents, each in a DIFFERENT namespace from the entity's own. A `<value>` is 1-128 characters: a letter or digit first, then letters, digits, `_` or `-`. On update, providing `scopes` REPLACES the full set of parents; omit it to leave ownership unchanged. The entity's own reference (`<its namespace>:<its id>`) is accepted and ignored, so you can send back the `scopes` you read from a GET unchanged; any OTHER value in its own namespace is rejected, because a parent edge always crosses namespaces — a value in this entity's own namespace names a peer, not a parent. */
     scopes?: string[] | undefined;

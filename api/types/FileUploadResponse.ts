@@ -14,7 +14,7 @@ export interface FileUploadResponse {
     uploadUrl?: string | undefined;
     /** ISO-8601 UTC timestamp at which the presigned URL expires. The upload must complete before this time. Default expiry is 15 minutes. */
     expiresAt?: string | undefined;
-    /** The stable identifier you supplied on the request, echoed back. Immutable, and unique within your account and context. Null when you did not supply one. */
+    /** The stable identifier you supplied on the request, echoed back. Immutable, and unique within your context among documents of the same type. Null when you did not supply one. */
     externalId?: string | undefined;
     /** HTTP header your PUT to `uploadUrl` MUST send. The presigned URL is single-use (S3 conditional writes) and this header is part of what makes its signature valid — omit it, or change its value, and the PUT is rejected. */
     requiredHeaderName?: string | undefined;

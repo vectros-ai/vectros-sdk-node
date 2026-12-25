@@ -9,7 +9,7 @@ export interface SelfErasureResponse {
     /** The request's identifier. */
     requestId?: string | undefined;
     /** `scheduled` while the waiting period runs (the user can still cancel), then `accepted` and `processing` while the deletion runs, then `completed` (with a certificate) or `failed`; `cancelled` when the user cancelled before it started. */
-    status?: SelfErasureResponse.Status | undefined;
+    status?: string | undefined;
     /** When the waiting period ends and the deletion starts (ISO-8601). */
     scheduledFor?: string | undefined;
     /** When the request was made (ISO-8601). */
@@ -18,24 +18,11 @@ export interface SelfErasureResponse {
     cancelledAt?: string | undefined;
     /** When the deletion completed (ISO-8601); absent until then. */
     completedAt?: string | undefined;
-    /** What became of the email telling the user the deletion was scheduled: `sent`, `rejected` (the mail service refused it, so it was not delivered), `uncertain`, `no_address` (the identity provider supplied no verified email) or `no_sender_configured`. Absent until it has been attempted. */
+    /** What became of the email telling the user the deletion was scheduled: `sent`, `rejected` (the mail service refused it, so it was not delivered), `uncertain`, `no_address` (the identity provider supplied no verified email), `daily_limit` (a daily limit on these emails was reached, so none was sent), `account_suspended` (the app's account was suspended, so none was sent) or `no_sender_configured`. Absent until it has been attempted. */
     scheduledNotice?: string | undefined;
     /** What became of the email confirming the deletion, with the same values as `scheduledNotice`. Absent until it has been attempted. */
     completedNotice?: string | undefined;
     /** A message for the user when `status` is `failed`; the wording is not stable, so do not match on it. */
     failureReason?: string | undefined;
     certificate?: Vectros.ErasureCertificate | undefined;
-}
-
-export namespace SelfErasureResponse {
-    /** `scheduled` while the waiting period runs (the user can still cancel), then `accepted` and `processing` while the deletion runs, then `completed` (with a certificate) or `failed`; `cancelled` when the user cancelled before it started. */
-    export const Status = {
-        Scheduled: "scheduled",
-        Accepted: "accepted",
-        Processing: "processing",
-        Completed: "completed",
-        Failed: "failed",
-        Cancelled: "cancelled",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
 }

@@ -9,7 +9,7 @@ import type * as Vectros from "../../../../index.js";
  *     }
  */
 export interface RegisterNamespaceRequest {
-    /** The app context to own this registration. Omit for a TENANT-WIDE registration visible to every context. */
+    /** The app context to own this registration. Omit for a TENANT-WIDE registration visible to every context. A context that does not exist answers `404`. */
     contextId?: string;
     body: Vectros.NamespaceRequest;
 }

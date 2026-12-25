@@ -7,6 +7,7 @@ import type * as Vectros from "../index.js";
  */
 export interface SearchSection {
     queries?: Vectros.QueryCounts | undefined;
+    publicQueries?: Vectros.QueryCounts | undefined;
     ingest?: Vectros.IngestCounts | undefined;
     indexStorageBytes?: Vectros.StorageBytesSearch | undefined;
 }

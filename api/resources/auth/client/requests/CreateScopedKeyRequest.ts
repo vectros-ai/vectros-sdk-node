@@ -10,7 +10,7 @@
  *     }
  */
 export interface CreateScopedKeyRequest {
-    /** A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters. */
+    /** A human-readable name for the key, used to identify and disambiguate multiple keys for the same user. Maximum 100 characters; it must not have leading or trailing whitespace. */
     keyName: string;
     /** The tenant the key will operate on. Must be your live tenant ID or your test tenant ID; an ID outside your account returns a uniform `404 not found` (no distinction is made between a missing and an out-of-account tenant). */
     tenantId: string;

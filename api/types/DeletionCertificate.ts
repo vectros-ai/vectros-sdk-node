@@ -11,7 +11,7 @@ export interface DeletionCertificate {
     /** The certificate's identifier. */
     certificateId?: string | undefined;
     /** `subject_erasure`, `context_deletion` or `account_deletion`. */
-    kind?: DeletionCertificate.Kind | undefined;
+    kind?: string | undefined;
     /** The account involved. */
     accountId?: string | undefined;
     /** The tenant involved. */
@@ -40,14 +40,4 @@ export interface DeletionCertificate {
     fingerprintAlgorithm?: string | undefined;
     /** Lower-case hexadecimal SHA-256 of this certificate without its `fingerprint` member, written as canonical JSON (RFC 8785: members sorted, no whitespace, whole numbers only). Recompute it from the JSON you received to check that your copy is unchanged. */
     fingerprint?: string | undefined;
-}
-
-export namespace DeletionCertificate {
-    /** `subject_erasure`, `context_deletion` or `account_deletion`. */
-    export const Kind = {
-        SubjectErasure: "subject_erasure",
-        ContextDeletion: "context_deletion",
-        AccountDeletion: "account_deletion",
-    } as const;
-    export type Kind = (typeof Kind)[keyof typeof Kind];
 }

@@ -6,7 +6,7 @@ import type * as Vectros from "../index.js";
  * One entry of an agent's tool whitelist: a catalog tool, or (with `script`) a stored script offered as a tool.
  */
 export interface AgentToolEntry {
-    /** The tool's name: a tool catalog name, or for a script tool the name the model sees, 1-64 letters, digits, `_` or `-`, which must not be a catalog tool's name. */
+    /** The tool's name: a tool catalog name, or for a script tool the name the model sees, 1-64 letters, digits, `_` or `-`, which must not be a catalog tool's name or start with `vectros_`. */
     name: string;
     /** Required `true` for a tool that creates, changes or deletes data, and stored as given for any tool. When any entry has it, `limits.maxWrites` must be at least 1. Defaults to `false`. A script tool without it runs with read verbs only: a write it attempts fails the call and nothing is written. */
     allowWrites?: boolean | undefined;

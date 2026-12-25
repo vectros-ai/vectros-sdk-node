@@ -5,17 +5,7 @@
  */
 export interface DeletionCertificateInitiator {
     /** `operator`, `api_key` or `user`. */
-    type?: DeletionCertificateInitiator.Type | undefined;
+    type?: string | undefined;
     /** The initiator's identifier. */
     id?: string | undefined;
-}
-
-export namespace DeletionCertificateInitiator {
-    /** `operator`, `api_key` or `user`. */
-    export const Type = {
-        Operator: "operator",
-        ApiKey: "api_key",
-        User: "user",
-    } as const;
-    export type Type = (typeof Type)[keyof typeof Type];
 }

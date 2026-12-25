@@ -22,7 +22,9 @@ export interface IssuerResponse {
     emailClaim?: string | undefined;
     /** The IdP's OIDC userinfo endpoint, used as a fallback email-resolution source. Absent when not configured. */
     userinfoUri?: string | undefined;
-    /** `active`, `suspended` or `pending_verification`. A suspended issuer is registered but its tokens are no longer accepted for exchange. A registration created WITHOUT `restrictedToDomain` starts as `pending_verification`: it accepts no tokens until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify`, or an operator approves it (see the `verification*` fields). A registration scoped to a verified domain is `active` at once. */
+    /** How the token exchange treats the IdP's `email_verified` claim: `refuse_explicit_false` (the default), `require_true` or `off`. See `IssuerRequest.emailVerifiedCheck`. */
+    emailVerifiedCheck?: string | undefined;
+    /** `active`, `suspended` or `pending_verification`. A suspended issuer is registered but its tokens are no longer accepted for exchange. A registration created WITHOUT `restrictedToDomain` starts as `pending_verification`: it accepts no tokens until you prove you control the issuer with `POST /v1/auth/issuers/{issuerId}/verify`, or Vectros approves it (see the `verification*` fields). A registration scoped to a verified domain is `active` at once. */
     status?: string | undefined;
     /** Timestamp when the issuer was registered, as an ISO-8601 UTC timestamp. */
     createdAt?: string | undefined;
@@ -46,6 +48,6 @@ export interface IssuerResponse {
     approvalStatus?: string | undefined;
     /** When approval was requested, as an ISO-8601 UTC timestamp. Set once requested. */
     approvalRequestedAt?: string | undefined;
-    /** Why the operator denied the request. Set only when `approvalStatus` is `denied`. */
+    /** Why Vectros denied the request. Set only when `approvalStatus` is `denied`. */
     approvalDenyReason?: string | undefined;
 }

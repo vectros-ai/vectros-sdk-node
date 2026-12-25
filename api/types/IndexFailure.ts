@@ -5,24 +5,7 @@
  */
 export interface IndexFailure {
     /** A stable, machine-readable reason code. Branch on this value rather than on `message`. `SOURCE_UNAVAILABLE` — the underlying item could not be loaded and may have been deleted. `TEXT_INDEX_FAILED` — keyword indexing failed; the content may still be findable by semantic search. `EMBEDDING_FAILED` — semantic indexing failed; the content may still be findable by keyword search. `INDEXING_FAILED` — no index leg is serving this content, so it is not findable by search at all. `VECTOR_LIMIT_EXCEEDED` — your vector storage limit was reached, so semantic indexing was skipped; keyword search is still serving this content. `INTERNAL` — an error on our side; retry, and contact support if it persists. `LOCATION_NOT_INDEXED` — the content is indexed (status INDEXED), but a value in one of its `geo` fields is not a valid point, so the content was indexed without that location and is not found by distance search; write a valid `{lat, lon}` to fix it. `INDEXING_TOO_LARGE` — the text to index (a document's body and searchable fields, or a record's searchable fields) is larger than the 1 MiB (1,048,576 bytes) that semantic and hybrid indexing accept in one item, so it was not indexed and is not retried; split the document or file into parts under 1 MiB. `INDEXING_DEADLINE_EXCEEDED` — semantic indexing could not finish within one indexing run, so it was skipped (a hybrid item may still be findable by keyword search). It is retried once automatically; if it stops again, the item is not found by search at all, keyword search included, until an update that changes it re-runs its indexing. `SUBSCRIPTION_LIMIT_EXCEEDED` — a document's uploaded file was refused after it arrived because its upload price did not fit within the account's remaining limit for the period, so it was deleted without being processed and nothing was charged. On the document's first upload, `indexStatus` is FAILED. On a later upload, the document keeps its earlier content and `indexStatus`, and this code appears beside that status until the next successful upload, or until a later indexing failure replaces it. */
-    code?: IndexFailure.Code | undefined;
+    code?: string | undefined;
     /** A human-readable explanation of the failure, suitable for showing to an end user. Wording may change between releases — branch on `code` instead. */
     message?: string | undefined;
-}
-
-export namespace IndexFailure {
-    /** A stable, machine-readable reason code. Branch on this value rather than on `message`. `SOURCE_UNAVAILABLE` — the underlying item could not be loaded and may have been deleted. `TEXT_INDEX_FAILED` — keyword indexing failed; the content may still be findable by semantic search. `EMBEDDING_FAILED` — semantic indexing failed; the content may still be findable by keyword search. `INDEXING_FAILED` — no index leg is serving this content, so it is not findable by search at all. `VECTOR_LIMIT_EXCEEDED` — your vector storage limit was reached, so semantic indexing was skipped; keyword search is still serving this content. `INTERNAL` — an error on our side; retry, and contact support if it persists. `LOCATION_NOT_INDEXED` — the content is indexed (status INDEXED), but a value in one of its `geo` fields is not a valid point, so the content was indexed without that location and is not found by distance search; write a valid `{lat, lon}` to fix it. `INDEXING_TOO_LARGE` — the text to index (a document's body and searchable fields, or a record's searchable fields) is larger than the 1 MiB (1,048,576 bytes) that semantic and hybrid indexing accept in one item, so it was not indexed and is not retried; split the document or file into parts under 1 MiB. `INDEXING_DEADLINE_EXCEEDED` — semantic indexing could not finish within one indexing run, so it was skipped (a hybrid item may still be findable by keyword search). It is retried once automatically; if it stops again, the item is not found by search at all, keyword search included, until an update that changes it re-runs its indexing. `SUBSCRIPTION_LIMIT_EXCEEDED` — a document's uploaded file was refused after it arrived because its upload price did not fit within the account's remaining limit for the period, so it was deleted without being processed and nothing was charged. On the document's first upload, `indexStatus` is FAILED. On a later upload, the document keeps its earlier content and `indexStatus`, and this code appears beside that status until the next successful upload, or until a later indexing failure replaces it. */
-    export const Code = {
-        SourceUnavailable: "SOURCE_UNAVAILABLE",
-        TextIndexFailed: "TEXT_INDEX_FAILED",
-        EmbeddingFailed: "EMBEDDING_FAILED",
-        IndexingFailed: "INDEXING_FAILED",
-        VectorLimitExceeded: "VECTOR_LIMIT_EXCEEDED",
-        Internal: "INTERNAL",
-        LocationNotIndexed: "LOCATION_NOT_INDEXED",
-        IndexingTooLarge: "INDEXING_TOO_LARGE",
-        IndexingDeadlineExceeded: "INDEXING_DEADLINE_EXCEEDED",
-        SubscriptionLimitExceeded: "SUBSCRIPTION_LIMIT_EXCEEDED",
-    } as const;
-    export type Code = (typeof Code)[keyof typeof Code];
 }

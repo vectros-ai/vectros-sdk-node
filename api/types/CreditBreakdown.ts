@@ -40,15 +40,19 @@ export interface CreditBreakdown {
     scriptExecution?: number | undefined;
     /** scriptExecution in milli-credit precision (exact) */
     scriptExecutionMilli?: number | undefined;
-    /** Credits consumed by anonymous public access: public reads beyond the shared read allowance, public searches, public cache hits beyond the allowance, and edge cache purges (0.5 credit for each purged path). Public response bytes are charged on `dataOut`. */
+    /** Credits consumed by anonymous public access: public reads beyond the shared read allowance, public cache hits beyond the allowance (a public search answered from the cache is one), and edge cache purges (0.5 credit for each purged path). Public searches the platform answers are charged on `publicSearch`, and public response bytes on `dataOut`. */
     publicAccess?: number | undefined;
     /** publicAccess in milli-credit precision (exact) */
     publicAccessMilli?: number | undefined;
+    /** Credits consumed by public searches (searches made with a public app key) that the platform answered, at the search rate of their mode. The searches are counted by mode in `search.publicQueries`. A public search answered from the cache is a public cache hit, on `publicAccess`. */
+    publicSearch?: number | undefined;
+    /** publicSearch in milli-credit precision (exact) */
+    publicSearchMilli?: number | undefined;
     /** Credits consumed by address geocoding: 1 credit for each address the geocoding provider looked up (see the `geocoding` section). */
     geocodeStored?: number | undefined;
     /** geocodeStored in milli-credit precision (exact) */
     geocodeStoredMilli?: number | undefined;
-    /** Credits consumed by data exports: 20 credits per GB of completed export (row bytes uncompressed plus file bytes; each file counted as at least 4 KB, and each record or document whose payload is stored outside the table as at least 8,000 bytes). Downloading an export is charged separately on `dataOut`. */
+    /** Credits consumed by data exports: 20 credits per GB of completed export (row bytes uncompressed plus file bytes; each file counted as at least 4 KB, and the text of each document created from text, and each record or document whose payload is stored outside the table, as at least 8,000 bytes). Downloading an export is charged separately on `dataOut`. */
     dataExport?: number | undefined;
     /** dataExport in milli-credit precision (exact) */
     dataExportMilli?: number | undefined;
@@ -56,7 +60,7 @@ export interface CreditBreakdown {
     readAccessLog?: number | undefined;
     /** readAccessLog in milli-credit precision (exact) */
     readAccessLogMilli?: number | undefined;
-    /** Credits consumed by setup operations: 40 milli-credits for each API call that creates or changes a folder, schema, role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script or namespace, or deletes a folder, schema, role, script or namespace. A repeated call that changes nothing is not charged, except a new script version or a new agent version, which is charged each time. */
+    /** Credits consumed by setup operations: 40 milli-credits for each API call that creates or changes a folder, schema, role, scoped or publishable key, sign-in issuer, app context, access profile, trigger rule, agent, script, namespace or hosted MCP connector, or deletes a folder, schema, role, script, namespace or hosted MCP connector, and for each schema backfill (a dry run included) or public view republish that starts. A repeated call that changes nothing is not charged, except a new script version or a new agent version, which is charged each time. */
     setupOperations?: number | undefined;
     /** setupOperations in milli-credit precision (exact) */
     setupOperationsMilli?: number | undefined;
@@ -72,4 +76,12 @@ export interface CreditBreakdown {
     publicSearchReindex?: number | undefined;
     /** publicSearchReindex in milli-credit precision (exact) */
     publicSearchReindexMilli?: number | undefined;
+    /** Credits consumed by keeping replaced and deleted copies for your recovery window: when a file, its extracted text, a document's text or a large record or document payload is replaced or deleted, the earlier copy is kept so it can be restored, and is charged once, when it is replaced or deleted: 1 credit per 100 MB for the default 35 days, 2.5 for 90 days, 5 for 180 and 10 for 365. Nothing is charged for a copy made with recovery set to none, for an erasure, or when the account is closed. */
+    recoveryCopies?: number | undefined;
+    /** recoveryCopies in milli-credit precision (exact) */
+    recoveryCopiesMilli?: number | undefined;
+    /** Credits consumed by schema backfills (`POST /v1/schemas/{id}/backfill`): each record a backfill changed, charged once. */
+    schemaBackfill?: number | undefined;
+    /** schemaBackfill in milli-credit precision (exact) */
+    schemaBackfillMilli?: number | undefined;
 }

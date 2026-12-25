@@ -7,7 +7,7 @@ export interface ChangedField {
     /** Name of the changed field. */
     name?: string | undefined;
     /** Field value before the change (type depends on the field). */
-    sourceVal?: Record<string, unknown> | undefined;
+    sourceVal?: unknown | undefined;
     /** Field value after the change (type depends on the field). */
-    targetVal?: Record<string, unknown> | undefined;
+    targetVal?: unknown | undefined;
 }

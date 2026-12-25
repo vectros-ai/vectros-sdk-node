@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * The fence on deleting a record of this type. A create or update that sets an expiry (`expiresAt`) schedules a deletion, so on a type whose delete is fenced it must be admitted for delete too.
+ * The fence on one operation: the script versions that may make it.
  */
 export interface WritePolicyOperation {
     /** The script versions that may make this write. An empty list fences the operation shut. */

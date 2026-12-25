@@ -7,6 +7,8 @@ export type { GetDocumentRequest } from "./GetDocumentRequest.js";
 export type { GetDocumentTextRequest } from "./GetDocumentTextRequest.js";
 export type { GetDocumentVersionsRequest } from "./GetDocumentVersionsRequest.js";
 export type { IngestDocumentRequest } from "./IngestDocumentRequest.js";
+export type { ListDocumentStoredCopiesRequest } from "./ListDocumentStoredCopiesRequest.js";
 export type { ListDocumentsRequest } from "./ListDocumentsRequest.js";
 export type { LookupDocumentsRequest } from "./LookupDocumentsRequest.js";
+export type { RestoreDocumentVersionRequest } from "./RestoreDocumentVersionRequest.js";
 export type { UpdateDocumentRequest } from "./UpdateDocumentRequest.js";

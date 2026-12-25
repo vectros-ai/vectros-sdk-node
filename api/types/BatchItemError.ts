@@ -4,7 +4,7 @@
  * Structured error detail for a single failed item in a batch operation.
  */
 export interface BatchItemError {
-    /** A stable, machine-readable code identifying why this item failed. */
+    /** A stable, machine-readable code identifying why this item failed: `VERSION_CONFLICT`, `RESOURCE_IN_USE`, `SUBJECT_ERASURE_IN_PROGRESS`, `AMBIGUOUS_RECORD_TYPE`, `access_denied`, `placement_denied`, `already_exists`, `duplicate_id`, `duplicate_in_batch`, `erasure_status_unavailable`, `payload_unavailable`, `invalid_item`, `invalid_id`, `invalid_argument`, `validation_error`, `not_found`, `batch_not_committed`, `batch_refused`, `batch_conflict` or `batch_time_limit`. New values may be added in any release: handle one you do not know by the item's `status`. */
     code?: string | undefined;
     /** A human-readable explanation of why this item failed. */
     message?: string | undefined;

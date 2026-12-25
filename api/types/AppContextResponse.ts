@@ -6,7 +6,7 @@
 export interface AppContextResponse {
     /** Whether this call created a new app context. True when a new app context was created; false when an app context with the same `contextId` already existed and was returned unchanged (idempotent create) or updated (when `?upsert=true`). Present only on the create response (POST /v1/app-contexts); absent on reads. The HTTP status mirrors it — 201 when created, 200 when an existing app context was returned. */
     created?: boolean | undefined;
-    /** Opaque composite identifier for this app context. Use it as the pagination cursor (pass it as `startFrom` to page through results); for everything else, refer to the app context by its `contextId`. */
+    /** Opaque composite identifier for this app context. Refer to the app context by its `contextId`. To page through the list, pass a page's `nextCursor` as `startFrom`, not this value. */
     id?: string | undefined;
     /** Your identifier for the app context. */
     contextId?: string | undefined;
@@ -21,7 +21,7 @@ export interface AppContextResponse {
     /** When the app context was last modified, as an ISO-8601 UTC timestamp. */
     lastModified?: string | undefined;
     /** Lifecycle status of the app context: `active` under normal operation; `purging` while an asynchronous delete is draining the context's data; `deleted` once that teardown completes. After you call DELETE on an app context (which returns 202 and drains asynchronously), poll this field to observe when the teardown has finished. */
-    status?: AppContextResponse.Status | undefined;
+    status?: string | undefined;
     /** The declared per-principal metering axis for this app context, or absent if unset (context-only accounting). */
     meteringAxis?: string | undefined;
     /** Per-principal, per-minute request cap for the opt-in per-principal burst-protection feature, or absent if unset. */
@@ -34,18 +34,18 @@ export interface AppContextResponse {
     allowSelfErasure?: (boolean | null) | undefined;
     /** The days a self-requested account deletion waits before it runs (0 to 30). Absent means the default, 7. */
     selfErasureGraceDays?: (number | null) | undefined;
+    /** True when this context's untyped documents and folders are left out of person-level exports. Absent means they are included. */
+    excludeUntypedFromPersonExport?: (boolean | null) | undefined;
+    /** Whether end users can export their own data from this context's app (`/v1/me/export`). Absent means off. */
+    allowSelfExport?: (boolean | null) | undefined;
+    /** True when an end user's own export masks their sensitive fields. Absent means they are shown. */
+    selfExportMasksSensitive?: (boolean | null) | undefined;
+    /** False when Vectros does not email an end user that their own export is ready. Absent means it does. */
+    selfExportReadyEmail?: (boolean | null) | undefined;
+    /** True when a request to `POST /v1/me/export` may turn off the ready email for that one export. Absent means it may not. */
+    selfExportReadyEmailOptional?: (boolean | null) | undefined;
     /** This app context's own recovery window for replaced and deleted copies, in days (0, 35, 90, 180 or 365; 0 keeps no recovery copy: a replaced or deleted object is removed by the next lifecycle run, usually within a day or two). Absent when the context inherits the account's setting. */
     recoveryWindowDays?: (number | null) | undefined;
-    /** The golden IdP-asserted identity claim names projected, read-only, onto access profiles in this context. Each time a member signs in to this app context, their profile here is brought in line with this list and with the claims the identity provider asserts at that sign-in; an invited member has none until they accept and sign in. Absent when no projection is declared. */
+    /** The identity claim names, asserted by your identity provider, that are projected, read-only, onto access profiles in this context. Each time a member signs in to this app context, their profile here is brought in line with this list and with the claims the identity provider asserts at that sign-in; an invited member has none until they accept and sign in. Absent when no projection is declared. */
     identityProjectionClaims?: string[] | undefined;
-}
-
-export namespace AppContextResponse {
-    /** Lifecycle status of the app context: `active` under normal operation; `purging` while an asynchronous delete is draining the context's data; `deleted` once that teardown completes. After you call DELETE on an app context (which returns 202 and drains asynchronously), poll this field to observe when the teardown has finished. */
-    export const Status = {
-        Active: "active",
-        Purging: "purging",
-        Deleted: "deleted",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
 }

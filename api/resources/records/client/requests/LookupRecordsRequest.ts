@@ -41,7 +41,7 @@ export interface LookupRecordsRequest {
     /** Maximum number of records to return per page. Allowed range 1–100; defaults to 20. */
     limit?: number;
     /** Set to `true` to include each record's full payload, rehydrating any payloads stored externally (capped per page). Defaults to `false`, which returns only the indexed projection. */
-    includePayload?: string;
+    includePayload?: boolean;
     /** Sort direction: by the field's value for a range or prefix lookup, by the lookup's sort key for an exact-match lookup (by record key on a `rangeEnabled` field). `asc` (the default) or `desc`. */
     order?: Vectros.LookupRecordsRequestOrder;
 }

@@ -13,7 +13,7 @@ import type * as Vectros from "../../../../index.js";
  */
 export interface CreateRunRequest {
     /** Makes a retried start safe: 1 to 128 letters, digits, `.`, `_`, `:` or `-`. The same key with the same body never starts a second run; while the key is remembered (at least as long as a run can last) the retry is answered `409` `IDEMPOTENCY_IN_PROGRESS` naming the first run. The same key with a body that is not byte-for-byte identical is `422` `IDEMPOTENCY_KEY_REUSED`. */
-    "Idempotency-Key"?: string;
+    idempotencyKey?: string;
     /** The stored agent to run. */
     agentId: string;
     /** The version to run; defaults to the latest. */

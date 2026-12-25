@@ -10,6 +10,6 @@ export interface DocumentDownloadResponse {
     downloadUrl?: string | undefined;
     /** Epoch-millis (Unix milliseconds) timestamp at which the link expires. */
     expires?: number | undefined;
-    /** The media type the file was uploaded with (the document's `fileType`): the uploader's declaration, not checked against the file's content. */
+    /** The media type the file was uploaded with (the document's `fileType`): the uploader's declaration, not checked against the file's content. For a document of a `PUBLIC_MEDIA` type, the media type of the processed image the link returns. */
     fileType?: string | undefined;
 }

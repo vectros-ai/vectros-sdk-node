@@ -13,9 +13,9 @@ export interface UserResponse {
     /** The user's email address. */
     email?: string | undefined;
     /** The user's lifecycle status. `ACTIVE` and `SUSPENDED` apply to normal users; `PENDING` marks an invited user who has not yet completed acceptance. */
-    status?: UserResponse.Status | undefined;
-    /** The kind of user: `HUMAN` for a real person, or `SERVICE` for a bot, agent, or automated integration. Users created before this field existed are reported as `HUMAN`. */
-    type?: UserResponse.Type | undefined;
+    status?: string | undefined;
+    /** The kind of user: `HUMAN` for a real person, or `SERVICE` for a bot, agent, or automated integration. */
+    type?: string | undefined;
     /** Arbitrary key-value attributes stored on this user. */
     payload?: Record<string, unknown> | undefined;
     /** The ID of the record schema that governs this user's payload validation and lookup indexing, or null if the user is not bound to a schema. */
@@ -26,20 +26,4 @@ export interface UserResponse {
     createdAt?: string | undefined;
     /** Your identifier for this user. For a user created by token exchange the platform composes it from the issuer registration and the IdP subject; treat it as an opaque, stable identifier and do not parse it. It is set when the person accepts the emailed invitation link, or redeems `inviteToken` at the token-exchange endpoint, which binds it; it is null until the user is activated. A subject stored through `PUT /v1/users/{id}` is not bound that way and does not make the person a member of your account: it is ignored for the tenant claims in sign-in tokens, the developer portal's memberships list and tenant switching, and an ownership transfer. To give such a person access, delete the user and invite them again; accepting the invitation binds the subject and counts it. */
     externalSubject?: string | undefined;
-}
-
-export namespace UserResponse {
-    /** The user's lifecycle status. `ACTIVE` and `SUSPENDED` apply to normal users; `PENDING` marks an invited user who has not yet completed acceptance. */
-    export const Status = {
-        Active: "ACTIVE",
-        Suspended: "SUSPENDED",
-        Pending: "PENDING",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
-    /** The kind of user: `HUMAN` for a real person, or `SERVICE` for a bot, agent, or automated integration. Users created before this field existed are reported as `HUMAN`. */
-    export const Type = {
-        Human: "HUMAN",
-        Service: "SERVICE",
-    } as const;
-    export type Type = (typeof Type)[keyof typeof Type];
 }

@@ -14,6 +14,8 @@ export interface ErasureContextResult {
     foldersDeleted?: number | undefined;
     /** Number of folders the subject solely owned that were kept, not deleted, because they still held something this erasure does not delete: a document, record or sub-folder that belongs to another owner, or that the subject shares with one. A kept folder keeps its name and still names the subject as its owner, so the items in it keep a folder to belong to. Counted neither in `foldersDeleted` nor in the result summary's `sharedRowsSkipped`. */
     foldersKeptNotEmpty?: number | undefined;
+    /** Number of record schemas the subject solely owned that were kept, not deleted, because something this erasure does not delete still uses them, or because it could not be verified that nothing does. A kept schema is not changed, so it still carries the subject's id. Delete it with `DELETE /v1/schemas/{id}` once nothing uses it. In a type with more than 10,000 records the check cannot finish; the schema then counts as in use. Not counted in the result summary's `sharedRowsSkipped`. */
+    schemasKeptInUse?: number | undefined;
     /** Number of identity rows deleted: 1 for the subject's user or identity-entity record (its lookup rows are removed with it but not counted). Because the subject's identity is account-wide rather than per-context, it is counted only once here — against the first context swept — and only when the identity was deleted; otherwise it is 0 everywhere and the result summary's `identityRetained` is true. */
     identityRowsDeleted?: number | undefined;
 }

@@ -3,6 +3,7 @@
 import { AgentsClient } from "./api/resources/agents/client/Client.js";
 import { AuthClient } from "./api/resources/auth/client/Client.js";
 import { ComplianceClient } from "./api/resources/compliance/client/Client.js";
+import { ConnectorsClient } from "./api/resources/connectors/client/Client.js";
 import { DocumentsClient } from "./api/resources/documents/client/Client.js";
 import { FoldersClient } from "./api/resources/folders/client/Client.js";
 import { IdentityClient } from "./api/resources/identity/client/Client.js";
@@ -27,6 +28,7 @@ export class VectrosClient {
     protected readonly _options: NormalizedClientOptionsWithAuth<VectrosClient.Options>;
     protected _auth: AuthClient | undefined;
     protected _agents: AgentsClient | undefined;
+    protected _connectors: ConnectorsClient | undefined;
     protected _documents: DocumentsClient | undefined;
     protected _identity: IdentityClient | undefined;
     protected _compliance: ComplianceClient | undefined;
@@ -49,6 +51,10 @@ export class VectrosClient {
 
     public get agents(): AgentsClient {
         return (this._agents ??= new AgentsClient(this._options));
+    }
+
+    public get connectors(): ConnectorsClient {
+        return (this._connectors ??= new ConnectorsClient(this._options));
     }
 
     public get documents(): DocumentsClient {

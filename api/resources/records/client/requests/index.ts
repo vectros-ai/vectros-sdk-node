@@ -11,6 +11,8 @@ export type { GetRecordVersionsRequest } from "./GetRecordVersionsRequest.js";
 export type { ListRecordsRequest } from "./ListRecordsRequest.js";
 export type { LookupRecordsRequest } from "./LookupRecordsRequest.js";
 export type { PatchRecordRequest } from "./PatchRecordRequest.js";
+export type { RecordAggregateRequest } from "./RecordAggregateRequest.js";
 export type { RecordIncrementRequest } from "./RecordIncrementRequest.js";
 export { RecordLookupRequest } from "./RecordLookupRequest.js";
+export type { RestoreRecordVersionRequest } from "./RestoreRecordVersionRequest.js";
 export type { UpdateRecordRequest } from "./UpdateRecordRequest.js";

@@ -6,7 +6,7 @@ import type * as Vectros from "../index.js";
  * POST /v1/auth/token/assume success response.
  */
 export interface TokenAssumeResponse {
-    /** The re-minted Vectros scoped token — every claim identical to the presented token except `identity.<namespace>`, including `exp` (see `expires_in`). */
+    /** The re-minted Vectros scoped token. It carries the values you named and expires when the presented token does (see `expires_in`). Its scope clauses can be narrower than the presented token's; see the operation description. */
     access_token?: string | undefined;
     /** Always `Bearer`. */
     token_type?: string | undefined;

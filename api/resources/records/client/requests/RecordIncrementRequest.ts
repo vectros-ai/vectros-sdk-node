@@ -5,7 +5,7 @@ import type * as Vectros from "../../../../index.js";
 /**
  * @example
  *     {
- *         "Idempotency-Key": "booking-8412",
+ *         idempotencyKey: "booking-8412",
  *         id: "id",
  *         field: "booked",
  *         by: 1
@@ -14,7 +14,7 @@ import type * as Vectros from "../../../../index.js";
 export interface RecordIncrementRequest {
     id: string;
     /** Optional. 1–128 characters of letters, digits, `.`, `_`, `:` or `-`. A request repeated under the same key within 24 hours, by the same credential, receives the first attempt's response without adding again, when that attempt succeeded or ended `INCREMENT_OUTCOME_UNKNOWN`; a refused attempt is not remembered, so a retry is decided again. The body is compared byte for byte; the same key with a different request is `422`. */
-    "Idempotency-Key"?: string;
+    idempotencyKey?: string;
     /** The id of a `number` field of the record's schema. It must not be sensitive, searchable or filterable, a lookup field, a lookup's `sortBy`, an address source of a `geo` field, or part of a public view. */
     field: string;
     /** The whole number to add; negative to subtract. Not 0. A field with no value counts as 0. */

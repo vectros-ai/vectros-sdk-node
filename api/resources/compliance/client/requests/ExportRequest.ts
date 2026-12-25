@@ -21,6 +21,10 @@ export interface ExportRequest {
     includeAuditHistory?: boolean;
     /** Whether to export the values of fields your schemas mark sensitive. Defaults to false: sensitive values are written as `[redacted]`, and the manifest lists the fields that were masked. Set true to export them in full; the export records that it revealed them. An export made without it cannot fully restore or migrate a schema with sensitive fields. */
     revealSensitive?: boolean;
+    /** With `scope: subject` only. Schemas can be marked `excludeFromPersonExport` (and an app context `excludeUntypedFromPersonExport`), which leaves their items out of a person's export; the manifest names each one left out with the number of items. Set true to export them anyway, for this export only: the export records that it did. Defaults to false. Setting it true on a tenant export is refused with 400. */
+    includeExcludedFromPersonExport?: boolean;
+    /** Optional. Export only the records and typed documents of these record types (a type's variants included), at most 50 names. Untyped documents are then left out. With `scope: subject`, folders are left out too, and a reference is listed only when a record or document of a named type holds it; the person's identity row and access profiles are always included. With `scope: tenant` (with or without `contextScope`), everything else in each app context is still exported whole: the app context itself, its schemas, folders, roles, access profiles, scripts, triggers, agents and agent versions, and its identity entities; without `contextScope` the export also still holds the identity namespaces, users, identity providers, connectors and tenant-wide identity entities. The manifest's `completenessVerified` is then false (the check counts whole app contexts). A name no exported app context has is refused with 400; so, for a subject export, is a type excluded from person exports unless `includeExcludedFromPersonExport` is true. Leave it out to export every type; an empty list is refused with 400. */
+    includeTypes?: string[];
 }
 
 export namespace ExportRequest {

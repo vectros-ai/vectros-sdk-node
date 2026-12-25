@@ -12,17 +12,17 @@ export interface DocumentResponse {
     id?: string | undefined;
     /** The document's title. */
     title?: string | undefined;
-    /** Your own stable identifier for this document (immutable, and unique within your context). Null if the document was created without one. */
+    /** Your own stable identifier for this document (immutable, and unique within your context among documents of the same type). Null if the document was created without one. */
     externalId?: string | undefined;
     /** Lifecycle status you control. `ACTIVE` (the default) means the document is live and returned in search/recall; `ARCHIVED` means you have soft-retracted it — it is pulled from search but kept and recoverable (set it back to `ACTIVE` to restore). Set via the document update endpoint. Distinct from `indexStatus`, which reports the processing pipeline. */
-    status?: DocumentResponse.Status | undefined;
+    status?: string | undefined;
     /** Processing status of the document (system-managed, read-only). PENDING_UPLOAD, UPLOADED, EXTRACTING, and PENDING_INDEX are in-flight states; INDEXED means indexing is complete and the document is searchable. Keyword (TEXT) matching is immediate the moment a document is INDEXED. In practice the semantic (vector) index is normally immediately queryable too — if a search still misses a document you just wrote, suspect your account's rate limit before indexing lag: a rate-limited request (including a retry the SDK made on your behalf) can silently take some time to actually run, which looks identical to "my data isn't there yet." A freshly indexed document that matches a HYBRID or RAG query's keywords can surface without waiting on the vector index, on a best-effort basis that is not guaranteed. A query that can only match a document semantically (a `mode: SEMANTIC` search, or a HYBRID/RAG query sharing no words with the document) has no such fallback. SKIPPED means there was no indexable text, so there was nothing to index — the document is stored and retrievable, just not searchable (not an error). A schema-typed document with no indexable text but a readable `geo` location is indexed by its location and ends INDEXED; a `$near` search finds it. This does not apply when its `indexMode` is SEMANTIC: such a document ends SKIPPED and no search finds it. For a file document, `extraction` says why its file yielded no text, including a file whose type text is not extracted from (`NOT_EXTRACTED`); STORED means it is store-only (indexMode=NONE) — persisted and retrievable but by design not searchable; FAILED means processing failed. */
-    indexStatus?: DocumentResponse.IndexStatus | undefined;
+    indexStatus?: string | undefined;
     indexFailure?: Vectros.IndexFailure | undefined;
     extraction?: Vectros.DocumentExtraction | undefined;
     media?: Vectros.DocumentMedia | undefined;
     /** How this document is indexed. HYBRID, SEMANTIC, and TEXT are searchable; NONE is store-only (not indexed for search). */
-    indexMode?: DocumentResponse.IndexMode | undefined;
+    indexMode?: string | undefined;
     /** Whether the document's text is retained after indexing — fixed at ingest time. Text-ingested documents always retain their body. File-uploaded documents retain their extracted text by default; uploaded with `storeText=false`, the extracted text is discarded once indexing completes (`/text` then returns 404 and `/ask` 409; search and the file download are unaffected). Note: documents created before this flag reached its current semantics may report `false` while their text was in fact retained (file documents from before the flag was settable, and text documents ingested under the old opt-in) — `GET /{id}/text` succeeding is the authoritative signal for those. */
     storeText?: boolean | undefined;
     /** The ID of the folder that contains this document. */
@@ -31,7 +31,7 @@ export interface DocumentResponse {
     payload?: Record<string, unknown> | undefined;
     /** True when this document's structured payload is large enough to be stored externally rather than inline. In that case `payload` on a list response holds only the inline subset of fields; fetch the full payload with a by-id GET. */
     payloadExternalized?: boolean | undefined;
-    /** True when THIS response returned only a PARTIAL structured payload — a large document's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete: fetch the full payload with a by-id GET or `includePayload=true`. To UPDATE such a document, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear them unless you pass `?allowClear=true`. Null when the payload is complete. It is also true when the full payload could not be read for this response (a by-id read, or a create that returns an existing document); read the document by id again to get it. (The document's text/body is always preserved on a `PUT` that omits `text`.) */
+    /** True when THIS response returned only a PARTIAL structured payload — a large document's bulk fields are omitted from `payload` because a list or lookup response does not carry them. Unlike `payloadExternalized` (also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete: fetch the full payload with a by-id GET. To UPDATE such a document, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear them unless you pass `?allowClear=true`. Null when the payload is complete. It is also true when the full payload could not be read for this response (a by-id read, or a create that returns an existing document); read the document by id again to get it. (The document's text/body is always preserved on a `PUT` that omits `text`.) */
     payloadPartial?: boolean | undefined;
     /** The ID of the record schema this document's `payload` is validated and indexed against. Null if the document is schemaless. */
     schemaId?: string | undefined;
@@ -45,7 +45,7 @@ export interface DocumentResponse {
     scopes?: string[] | undefined;
     /** The media type the file was uploaded with, as the uploader declared it: lower case, without parameters, and inferred from the file name's extension when it was declared as `application/octet-stream` or not given. It is not checked against the file's content: `detectedType` is what the content was detected as. Present only for file-backed documents. */
     fileType?: string | undefined;
-    /** The media type detected from the file's content when its text was extracted, which decides whether text is extracted from it at all. It can differ from `fileType`. Absent until extraction has run, for text-ingested documents, and for files extracted before this field existed. */
+    /** The media type detected from the file's content when its text was extracted, which decides whether text is extracted from it at all. It can differ from `fileType`. Absent until extraction has run, for text-ingested documents, and for some older files. */
     detectedType?: string | undefined;
     /** Size of the uploaded file, in bytes. Present only for file-backed documents. */
     fileSize?: number | undefined;
@@ -55,33 +55,4 @@ export interface DocumentResponse {
     lastModified?: string | undefined;
     /** Optimistic-concurrency version. Pass this back as `expectedVersion` on a later update to avoid silently overwriting a concurrent change — the update is rejected with 409 if the document has moved on. Incremented on every successful write. */
     version?: number | undefined;
-}
-
-export namespace DocumentResponse {
-    /** Lifecycle status you control. `ACTIVE` (the default) means the document is live and returned in search/recall; `ARCHIVED` means you have soft-retracted it — it is pulled from search but kept and recoverable (set it back to `ACTIVE` to restore). Set via the document update endpoint. Distinct from `indexStatus`, which reports the processing pipeline. */
-    export const Status = {
-        Active: "ACTIVE",
-        Archived: "ARCHIVED",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
-    /** Processing status of the document (system-managed, read-only). PENDING_UPLOAD, UPLOADED, EXTRACTING, and PENDING_INDEX are in-flight states; INDEXED means indexing is complete and the document is searchable. Keyword (TEXT) matching is immediate the moment a document is INDEXED. In practice the semantic (vector) index is normally immediately queryable too — if a search still misses a document you just wrote, suspect your account's rate limit before indexing lag: a rate-limited request (including a retry the SDK made on your behalf) can silently take some time to actually run, which looks identical to "my data isn't there yet." A freshly indexed document that matches a HYBRID or RAG query's keywords can surface without waiting on the vector index, on a best-effort basis that is not guaranteed. A query that can only match a document semantically (a `mode: SEMANTIC` search, or a HYBRID/RAG query sharing no words with the document) has no such fallback. SKIPPED means there was no indexable text, so there was nothing to index — the document is stored and retrievable, just not searchable (not an error). A schema-typed document with no indexable text but a readable `geo` location is indexed by its location and ends INDEXED; a `$near` search finds it. This does not apply when its `indexMode` is SEMANTIC: such a document ends SKIPPED and no search finds it. For a file document, `extraction` says why its file yielded no text, including a file whose type text is not extracted from (`NOT_EXTRACTED`); STORED means it is store-only (indexMode=NONE) — persisted and retrievable but by design not searchable; FAILED means processing failed. */
-    export const IndexStatus = {
-        PendingUpload: "PENDING_UPLOAD",
-        Uploaded: "UPLOADED",
-        Extracting: "EXTRACTING",
-        PendingIndex: "PENDING_INDEX",
-        Indexed: "INDEXED",
-        Skipped: "SKIPPED",
-        Stored: "STORED",
-        Failed: "FAILED",
-    } as const;
-    export type IndexStatus = (typeof IndexStatus)[keyof typeof IndexStatus];
-    /** How this document is indexed. HYBRID, SEMANTIC, and TEXT are searchable; NONE is store-only (not indexed for search). */
-    export const IndexMode = {
-        Hybrid: "HYBRID",
-        Semantic: "SEMANTIC",
-        Text: "TEXT",
-        None: "NONE",
-    } as const;
-    export type IndexMode = (typeof IndexMode)[keyof typeof IndexMode];
 }

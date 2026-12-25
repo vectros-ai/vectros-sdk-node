@@ -9,9 +9,9 @@ export interface ExportRequestResponse {
     /** Opaque identifier for the export job. Pass this to `GET /v1/admin/export/{id}` to poll for status and, once complete, the download URL. */
     exportJobId?: string | undefined;
     /** Current status of the job. `accepted` immediately after submission, then `processing` while the export runs, then either `completed` (the download URL and manifest are populated) or `failed` (see `failureReason`). */
-    status?: ExportRequestResponse.Status | undefined;
+    status?: string | undefined;
     /** Echoes the scope you requested: `tenant` for a full export of your account, or `subject` for a single end-subject's data. */
-    scope?: ExportRequestResponse.Scope | undefined;
+    scope?: string | undefined;
     /** For a `subject`-scoped export, the kind of subject that was exported — `user`, or an entity-backed namespace such as `org` or `client` (echoed back). Null for a `tenant`-scoped export. */
     subjectType?: string | undefined;
     /** For a `subject`-scoped export, the resolved platform id of the exported subject (echoed back). Null for a `tenant`-scoped export. */
@@ -20,30 +20,13 @@ export interface ExportRequestResponse {
     createdAt?: string | undefined;
     /** When the export finished, as an ISO-8601 UTC timestamp. Null until `status` is `completed`. */
     completedAt?: string | undefined;
-    /** Short-lived presigned URL for the export's `manifest.json`, which lists every volume and every file in it with its size and SHA-256. Present once `status` is `completed` and while the export is kept (7 days); null otherwise. Treat it as a secret — anyone with the URL can download it until it expires. */
+    /** Short-lived presigned URL for the export's `manifest.json`, which lists every volume and every file in it with its size and SHA-256. Present once `status` is `completed` and while the export is available (7 days); null otherwise. Treat it as a secret — anyone with the URL can download it until it expires. */
     downloadUrl?: string | undefined;
     /** The latest time the download URLs can be used, as an ISO-8601 UTC timestamp; a URL can stop working before it. Poll the job again for fresh URLs. Null until `status` is `completed`. */
     expiresAt?: string | undefined;
-    /** Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. Null otherwise. */
+    /** Reason the export failed, when `status` is `failed`: `size_limit_exceeded` (past the plan's export size), `time_limit_exceeded` (still running 2 days after it was accepted), `account_not_active` (the account was suspended or closed while it ran) or `internal_error` (a platform failure: not counted toward the daily number of exports). A failed export is never charged. `revoked_after_erasure`: this export contains data that was erased or deleted after the export started. Start a new export. A `completed` export with this reason keeps its status but no longer returns download URLs; one still running is `failed` with it. Null otherwise. */
     failureReason?: string | undefined;
     manifest?: Vectros.ExportManifest | undefined;
-    /** The export's volumes, each with its own short-lived download URL. Present once `status` is `completed` and while the export is kept (7 days). */
+    /** The export's volumes, each with its own short-lived download URL. Present once `status` is `completed` and while the export is available (7 days). */
     volumes?: Vectros.ExportVolume[] | undefined;
-}
-
-export namespace ExportRequestResponse {
-    /** Current status of the job. `accepted` immediately after submission, then `processing` while the export runs, then either `completed` (the download URL and manifest are populated) or `failed` (see `failureReason`). */
-    export const Status = {
-        Accepted: "accepted",
-        Processing: "processing",
-        Completed: "completed",
-        Failed: "failed",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
-    /** Echoes the scope you requested: `tenant` for a full export of your account, or `subject` for a single end-subject's data. */
-    export const Scope = {
-        Tenant: "tenant",
-        Subject: "subject",
-    } as const;
-    export type Scope = (typeof Scope)[keyof typeof Scope];
 }

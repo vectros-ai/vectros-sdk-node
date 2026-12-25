@@ -4,6 +4,7 @@ import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClie
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
 import { mergeHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
+import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../errors/index.js";
 import * as Vectros from "../../../index.js";
@@ -38,6 +39,8 @@ export class TriggersClient {
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.triggers.listTriggerFailures({
@@ -122,6 +125,8 @@ export class TriggersClient {
      *
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.triggers.listTriggers({
@@ -194,7 +199,7 @@ export class TriggersClient {
     /**
      * Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `firingSource`, `scriptRef`, `fields` and exactly one of `scopes` or `roleIds` are required when declaring a rule.
      *
-     * @param {Vectros.CreateTriggerRequest} request
+     * @param {Vectros.TriggerRuleCreateRequest} request
      * @param {TriggersClient.RequestOptions} requestOptions - Request-specific configuration.
      *
      * @throws {@link Vectros.BadRequestError}
@@ -204,24 +209,31 @@ export class TriggersClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.triggers.createTrigger({
-     *         body: {}
+     *         name: "on-intake-create",
+     *         scriptRef: {
+     *             name: "notify-assignee",
+     *             version: "3"
+     *         },
+     *         fields: ["status", "assignee"]
      *     })
      */
     public createTrigger(
-        request: Vectros.CreateTriggerRequest,
+        request: Vectros.TriggerRuleCreateRequest,
         requestOptions?: TriggersClient.RequestOptions,
     ): core.HttpResponsePromise<Vectros.TriggerRuleResponse> {
         return core.HttpResponsePromise.fromPromise(this.__createTrigger(request, requestOptions));
     }
 
     private async __createTrigger(
-        request: Vectros.CreateTriggerRequest,
+        request: Vectros.TriggerRuleCreateRequest,
         requestOptions?: TriggersClient.RequestOptions,
     ): Promise<core.WithRawResponse<Vectros.TriggerRuleResponse>> {
-        const { upsert, body: _body } = request;
+        const { upsert, ..._body } = request;
         const _queryParams: Record<string, unknown> = {
             upsert,
         };
@@ -246,7 +258,7 @@ export class TriggersClient {
                 .mergeAdditional(requestOptions?.queryParams)
                 .build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -294,6 +306,8 @@ export class TriggersClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.NotFoundError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.triggers.getTrigger({
@@ -322,7 +336,7 @@ export class TriggersClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/triggers/${core.url.encodePathParam(id)}`,
+                `v1/triggers/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "GET",
             headers: _headers,
@@ -360,7 +374,7 @@ export class TriggersClient {
     /**
      * Updates an existing trigger rule in place. The rule's resulting grant must be within your own granted scope — including a grant you did not change, because a trigger's other fields (its `scriptRef`, its `principalId`) determine what that grant executes. `name`, `principalId` and `provisionedBy` are immutable once set. Requires the `triggers:u` scope.
      *
-     * @param {Vectros.UpdateTriggerRequest} request
+     * @param {Vectros.TriggerRuleUpdateRequest} request
      * @param {TriggersClient.RequestOptions} requestOptions - Request-specific configuration.
      *
      * @throws {@link Vectros.BadRequestError}
@@ -370,25 +384,26 @@ export class TriggersClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.triggers.updateTrigger({
-     *         id: "id",
-     *         body: {}
+     *         id: "id"
      *     })
      */
     public updateTrigger(
-        request: Vectros.UpdateTriggerRequest,
+        request: Vectros.TriggerRuleUpdateRequest,
         requestOptions?: TriggersClient.RequestOptions,
     ): core.HttpResponsePromise<Vectros.TriggerRuleResponse> {
         return core.HttpResponsePromise.fromPromise(this.__updateTrigger(request, requestOptions));
     }
 
     private async __updateTrigger(
-        request: Vectros.UpdateTriggerRequest,
+        request: Vectros.TriggerRuleUpdateRequest,
         requestOptions?: TriggersClient.RequestOptions,
     ): Promise<core.WithRawResponse<Vectros.TriggerRuleResponse>> {
-        const { id, body: _body } = request;
+        const { id, ..._body } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
@@ -399,14 +414,14 @@ export class TriggersClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/triggers/${core.url.encodePathParam(id)}`,
+                `v1/triggers/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "PUT",
             headers: _headers,
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: _body,
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
             abortSignal: requestOptions?.abortSignal,
@@ -456,6 +471,8 @@ export class TriggersClient {
      * @throws {@link Vectros.ConflictError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
      *
      * @example
      *     await client.triggers.deleteTrigger({
@@ -484,7 +501,7 @@ export class TriggersClient {
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
                     (await core.Supplier.get(this._options.environment)),
-                `v1/triggers/${core.url.encodePathParam(id)}`,
+                `v1/triggers/${core.url.encodePathParam(id, errors.VectrosError)}`,
             ),
             method: "DELETE",
             headers: _headers,

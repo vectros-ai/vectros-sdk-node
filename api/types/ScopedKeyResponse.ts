@@ -19,11 +19,11 @@ export interface ScopedKeyResponse {
     /** The user the key acts as. This is the same user ID used by the `/v1/users` endpoints. */
     userId?: string | undefined;
     /** The bound user's type: `HUMAN` or `SERVICE`. Included as a convenience for filtering in admin interfaces. */
-    userType?: ScopedKeyResponse.UserType | undefined;
+    userType?: string | undefined;
     /** The key's lifecycle status: `active` or `revoked`. */
-    status?: ScopedKeyResponse.Status | undefined;
+    status?: string | undefined;
     /** Always `scoped` for keys created through this endpoint. The field exists so this response shape can also represent unscoped (`sk_*`) keys. */
-    keyType?: ScopedKeyResponse.KeyType | undefined;
+    keyType?: string | undefined;
     /** Reference to the bound access profile, in the form `tenant#context#usr_user` (the user segment carries the `usr_` prefix). Useful for cross-referencing the profile via `/v1/app-contexts/{contextId}/profiles/{principalId}`. */
     accessProfileRef?: string | undefined;
     /** When the key was created, as an ISO-8601 UTC timestamp. */
@@ -32,24 +32,4 @@ export interface ScopedKeyResponse {
     revokedAt?: string | undefined;
     /** When the key was most recently used, as an ISO-8601 UTC timestamp. This value is coarse (updated at most about once an hour) and best-effort. Null if the key has not been used since usage tracking began. */
     lastUsedAt?: string | undefined;
-}
-
-export namespace ScopedKeyResponse {
-    /** The bound user's type: `HUMAN` or `SERVICE`. Included as a convenience for filtering in admin interfaces. */
-    export const UserType = {
-        Human: "HUMAN",
-        Service: "SERVICE",
-    } as const;
-    export type UserType = (typeof UserType)[keyof typeof UserType];
-    /** The key's lifecycle status: `active` or `revoked`. */
-    export const Status = {
-        Active: "active",
-        Revoked: "revoked",
-    } as const;
-    export type Status = (typeof Status)[keyof typeof Status];
-    /** Always `scoped` for keys created through this endpoint. The field exists so this response shape can also represent unscoped (`sk_*`) keys. */
-    export const KeyType = {
-        Scoped: "scoped",
-    } as const;
-    export type KeyType = (typeof KeyType)[keyof typeof KeyType];
 }

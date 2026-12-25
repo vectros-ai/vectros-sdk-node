@@ -12,7 +12,7 @@ export interface DoneEvent {
     outputTokens: number;
     /** The model alias used for this call. */
     model: string;
-    /** Credits debited from your monthly plan allowance for this call's platform fee: 0.2 credits for a call of up to 60 seconds, then 1 credit per 5 minutes of the call's duration, so a longer call is charged more. One credit equals one cent. */
+    /** Credits debited from your monthly plan allowance for this call's platform fee: 0.2 credits for a call of up to 30 seconds, then 2 credits per 5 minutes of the call's duration, so a longer call is charged more. One credit equals one cent. */
     platformCreditsCharged: number;
     /** Model token cost charged for this call, in milli-cents (thousandths of a cent; 1 cent = 1000). Rounded to the nearest milli-cent, never to whole cents. Settled against your pre-paid inference balance (or added to your period usage on usage billing); 0 for a call routed through `providerAlias`. */
     inferenceBalanceCentsChargedMilli: number;

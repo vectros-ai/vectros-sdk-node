@@ -10,7 +10,7 @@ export interface RunToolCall {
     toolCallId?: string | undefined;
     /** The tool's name. */
     tool?: string | undefined;
-    /** How the call ended: `OK`, `TOOL_ERROR`, `UNKNOWN` (a change whose result was lost: check before repeating it) `ABANDONED` (it never finished) or `NOT_STARTED` (a script tool refused before it ran, for example by a rate or credit limit: nothing ran); absent while it runs. A call the run refused is not listed. Other values may be added. */
+    /** How the call ended: `OK`, `TOOL_ERROR`, `UNKNOWN` (a change whose result was lost: check before repeating it), `ABANDONED` (it never finished) or `NOT_STARTED` (a script tool refused before it ran, for example by a rate or credit limit: nothing ran); absent while it runs. A call the run refused is not listed. Other values may be added. */
     outcome?: string | undefined;
     /** When the call last changed state (ISO 8601). */
     at?: string | undefined;

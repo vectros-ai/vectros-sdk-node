@@ -12,7 +12,9 @@ import type * as Vectros from "../../../../index.js";
  *         minTextRelevance: "0.5",
  *         "near.lat": "38.7223",
  *         "near.lon": "-9.1393",
- *         "near.radius": 5000
+ *         "near.radius": 5000,
+ *         stemming: true,
+ *         highlight: true
  *     }
  */
 export interface SearchPublicRecordsRequest {
@@ -54,4 +56,8 @@ export interface SearchPublicRecordsRequest {
     "near.radius"?: number;
     /** `include` keeps the records with no location in a search near a place, beside those within the radius. Send with `near.lat`, `near.lon`, `near.radius` and a `q`; with no `q` it is refused. */
     unlocated?: Vectros.SearchPublicRecordsRequestUnlocated;
+    /** `true` also matches other forms of the words of `q` (`dog` finds `dogs`), in records indexed with a stemmed copy; `false` matches them as written. Defaults to `true` in a `text` search and `false` in a `hybrid` one. Needs `q`; refused in a `semantic` search. */
+    stemming?: boolean;
+    /** `true` adds `highlights` to each result: where the words of `q` appear in the result's public text fields, matched the way the search matched them. `false`, or left out, adds none. Needs `q`; refused in a `semantic` search. */
+    highlight?: boolean;
 }

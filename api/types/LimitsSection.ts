@@ -15,4 +15,5 @@ export interface LimitsSection {
     exportSizeLimitBytes?: Vectros.LimitInForce | undefined;
     subjectExportsPerDay?: Vectros.LimitInForce | undefined;
     requestsPerMinute?: Vectros.LimitInForce | undefined;
+    geocodeLookupsPerDay?: Vectros.LimitInForce | undefined;
 }

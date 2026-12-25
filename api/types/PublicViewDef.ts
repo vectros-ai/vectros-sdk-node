@@ -13,8 +13,6 @@ export interface PublicViewDef {
     /** Read-only, `projection` mode: changes whenever the public view changes. Ignored on requests. */
     publicViewVersion?: number | undefined;
     windowState?: Vectros.PublicViewWindowStateDef | undefined;
-    /** Ownership dimensions that own each record: `userId` or `scope:<namespace>` (an entity-backed namespace; at most two). Every record must carry a value for each, and a subject erasure of any of them deletes the record. */
-    ownedBy?: string[] | undefined;
     publishWhen?: Vectros.PublishWhenDef | undefined;
     /** The public search modes this type offers: `text`, `semantic` and/or `hybrid`, each once. A search is served only in a mode the account owner also allows. Omit, or send an empty list, for no public search. In `record` mode the type's `indexMode` must cover each mode; in `projection` mode the listed `fields` are searched, indexed in the modes offered here. */
     search?: string[] | undefined;
@@ -22,6 +20,6 @@ export interface PublicViewDef {
     geoPrecision?: Record<string, unknown> | undefined;
     /** Optional: how long the edge may cache a served public answer of this type (get, list and search), in seconds (0 to 86400). Omitted or 0: never cached. A value outside that range is `400` `PUBLIC_VIEW_CACHE_SECONDS_INVALID`. Nothing is cached for 90 seconds after a schema change. A cached answer never outlives the earliest expiry of the records it holds. When a record is unpublished, archived or deleted, or given an earlier expiry, the type's public view is narrowed or removed, public access is switched off, or a publishable key is revoked, its cached answers are purged from the edge; each purged path is charged to the public budget, even past its limit. After a publicId key rotation a take-down purges, and is charged for, two paths. Any other update shows once the cached copy expires, unless purgeListsOnChange is set. A record that newly becomes public shows in a cached list or search once its cached copy expires, whether or not purgeListsOnChange is set. */
     cacheSeconds?: number | undefined;
-    /** Optional, default false: also purge a published record's cached answers when it changes while it stays public, not only when it is taken down. These change purges are charged to the public budget and capped at 30 paths an hour for each `ownedBy` owner and 300 an hour for each tenant (the live and the test environment count separately); a take-down is never capped; past the cap, or once the budget is spent, a change shows when its cached copy expires. */
+    /** Optional, default false: also purge a published record's cached answers when it changes while it stays public, not only when it is taken down. These change purges are charged to the public budget and capped at 30 paths an hour for each `erasedWith` owner and 300 an hour for each tenant (the live and the test environment count separately); a take-down is never capped; past the cap, or once the budget is spent, a change shows when its cached copy expires. */
     purgeListsOnChange?: boolean | undefined;
 }

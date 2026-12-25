@@ -18,9 +18,9 @@ export interface TriggerRuleResponse {
     scopes?: Vectros.ScopeClause[] | undefined;
     /** The declared operation manifest, or null when no manifest was declared (the full grant applies). Enforced at execution: a verb outside the manifest is refused even when the grant would allow it. */
     manifest?: string[] | undefined;
-    /** The record fields this rule projects into its script's `input.record` (and `input.previous` on UPDATE), in declared order. An empty list projects the record's identity only. Null only on a rule declared before this field existed, which projects nothing. */
+    /** The record fields this rule projects into its script's `input.record` (and `input.previous` on UPDATE), in declared order. An empty list projects the record's identity only. Null when the rule declares no list; it then projects nothing. */
     fields?: string[] | undefined;
-    /** The TYPE_SERVICE principal id minted for this trigger, or null if not yet set. */
+    /** The id of the service principal minted for this trigger, or null if not yet set. */
     principalId?: string | undefined;
     /** The name of the blueprint that provisions this trigger, or null for a trigger you manage yourself. `vectros bootstrap --blueprint` deletes only the triggers carrying its own blueprint's name, so a trigger belonging to another blueprint — or created directly through this API — is never removed by someone else's apply. */
     provisionedBy?: string | undefined;

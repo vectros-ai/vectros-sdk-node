@@ -10,4 +10,8 @@ export interface GeocodingSection {
     credits?: number | undefined;
     /** credits in milli-credit precision (exact) */
     creditsMilli?: number | undefined;
+    /** Addresses the geocoding provider has looked up so far today (UTC) in the live environment, counted against `limits.geocodeLookupsPerDay`. Absent for a token confined to one app context, and when the count could not be read. */
+    lookupsTodayLive?: number | undefined;
+    /** Addresses the geocoding provider has looked up so far today (UTC) in the test environment, counted against `limits.geocodeLookupsPerDay`. Absent for a token confined to one app context, and when the count could not be read. */
+    lookupsTodayTest?: number | undefined;
 }

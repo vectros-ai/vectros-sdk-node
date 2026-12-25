@@ -1,6 +1,6 @@
 {
   "name": "@vectros-ai/sdk",
-  "version": "0.53.0",
+  "version": "1.0.0",
   "description": "Vectros AI Platform SDK for Node.js",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
@@ -24,8 +24,8 @@
     }
   },
   "scripts": {
-    "build": "tsup index.ts --format cjs,esm --clean --out-dir dist && tsc -p tsconfig.dts.json && cp dist/index.d.ts dist/index.d.mts",
-    "prepublishOnly": "tsup index.ts --format cjs,esm --clean --out-dir dist && tsc -p tsconfig.dts.json && cp dist/index.d.ts dist/index.d.mts"
+    "build": "tsup index.ts --format cjs,esm --clean --out-dir dist && tsc -p tsconfig.dts.json && cp types/VectrosTimeoutError.d.ts dist/errors/VectrosTimeoutError.d.ts && cp dist/index.d.ts dist/index.d.mts",
+    "prepublishOnly": "tsup index.ts --format cjs,esm --clean --out-dir dist && tsc -p tsconfig.dts.json && cp types/VectrosTimeoutError.d.ts dist/errors/VectrosTimeoutError.d.ts && cp dist/index.d.ts dist/index.d.mts"
   },
   "engines": {
     "node": ">=18"

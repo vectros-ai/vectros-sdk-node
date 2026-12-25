@@ -14,17 +14,15 @@ export interface ReadAccessLogResponse {
     subjects?: Vectros.ReadAccessSubject[] | undefined;
     /** The credential (API key / scoped token key id) that performed the read — the actor. */
     callerKeyId?: string | undefined;
-    /** What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject). */
-    action?: ReadAccessLogResponse.Action | undefined;
+    /** What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject), or `aggregate` (a count or aggregate over a record type: one entry per call, naming no subject, with the record type as `resourceType` and the match, owner filter and aggregates, by field name and never by value, as `resourceId`). */
+    action?: string | undefined;
     /** The accessed resource's type: a record schema type name, or one of `document`, `folder`, `entities`, `users` or `export`. A `search` or `rag` disclosure carries the type of the document or record it disclosed, and may be absent when that type is not known. */
     resourceType?: string | undefined;
     /** The accessed record/document id (opaque). Never the payload or looked-up value. */
     resourceId?: string | undefined;
     /** True only if at least one sensitive field was actually returned unmasked in this read — not merely that the caller's token carried scope to read sensitive fields. The revealed value itself is never recorded. */
     revealedSensitive?: boolean | undefined;
-    /** The retention disposition this row was recorded under: `retain`, `retain-redacted`, or `delete`. */
-    auditDisposition?: string | undefined;
-    /** The earliest this row may be disposed of, recorded at write time (ISO-8601 UTC). The retention purge removes a row only when your current retention disposition is `delete` and its retention time has passed; a row is also removed when its app context or account is deleted. Null when no retention duration was set at write time; such a row is then held to at least the platform default (about 7 years) if you later choose `delete`. */
+    /** The earliest this row may be disposed of, recorded at write time (ISO-8601 UTC). The retention purge removes a row once its retention time has passed, unless your retention setting keeps records (`retain`); a row is also removed when its app context or account is deleted. Null when no retention duration was set at write time; such a row is then held to at least the platform default (about 7 years). */
     retainUntil?: string | undefined;
     /** Not populated: the value is null for every row. */
     recipientRef?: string | undefined;
@@ -35,17 +33,4 @@ export interface ReadAccessLogResponse {
     actingVia?: Vectros.ActingViaResponse | undefined;
     /** When the read occurred / the row was recorded (ISO-8601 UTC). */
     createdAt?: string | undefined;
-}
-
-export namespace ReadAccessLogResponse {
-    /** What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject). */
-    export const Action = {
-        Read: "read",
-        List: "list",
-        Lookup: "lookup",
-        Search: "search",
-        Rag: "rag",
-        Export: "export",
-    } as const;
-    export type Action = (typeof Action)[keyof typeof Action];
 }
