@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * Version-history storage, on the same two tiers as other storage.
+ * Version-history storage, on the same two tiers as other storage. The size also counts entries that your credential is not shown.
  */
 export interface HistorySection {
     primaryStorageBytes?: Vectros.StorageEntry | undefined;

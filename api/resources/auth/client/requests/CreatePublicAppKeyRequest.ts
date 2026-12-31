@@ -5,12 +5,14 @@
  *     {}
  */
 export interface CreatePublicAppKeyRequest {
-    /** A value you generate per issue: 1 to 128 of `A-Za-z0-9._:-`. For at least 30 days, a retry with it returns the original key (and, for a server key, the same server secret). */
+    /** A value you generate per issue: 1 to 128 of `A-Za-z0-9._:-`. For at least 30 days, a retry with it returns the original key, with the same server secret for a server key and the same token secret for a key that requires tokens. */
     idempotencyKey?: string;
     /** The app context the key serves. Defaults to your credential's own context. A credential confined to one context can issue keys only for that context. */
     contextId?: string;
     /** `pub` (the default) for a browser key that ships in web pages, or `pubs` for a server key whose server secret is returned in the create response. */
     keyClass?: CreatePublicAppKeyRequest.KeyClass;
+    /** `off` (the default) or `required`. With `required`, every request with the key must carry a token in the `X-Vectros-Public-Token` header: a JWT that your server signs with the key's token secret and that expires at most 15 minutes ahead. `tokenSecret` in the response describes the format. Browser keys only. It applies to this key alone: any other active key of the app context that does not require tokens still reads the public views without one. */
+    tokenMode?: CreatePublicAppKeyRequest.TokenMode;
 }
 
 export namespace CreatePublicAppKeyRequest {
@@ -20,4 +22,10 @@ export namespace CreatePublicAppKeyRequest {
         Pubs: "pubs",
     } as const;
     export type KeyClass = (typeof KeyClass)[keyof typeof KeyClass];
+    /** `off` (the default) or `required`. With `required`, every request with the key must carry a token in the `X-Vectros-Public-Token` header: a JWT that your server signs with the key's token secret and that expires at most 15 minutes ahead. `tokenSecret` in the response describes the format. Browser keys only. It applies to this key alone: any other active key of the app context that does not require tokens still reads the public views without one. */
+    export const TokenMode = {
+        Off: "off",
+        Required: "required",
+    } as const;
+    export type TokenMode = (typeof TokenMode)[keyof typeof TokenMode];
 }

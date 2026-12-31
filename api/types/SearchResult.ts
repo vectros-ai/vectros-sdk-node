@@ -6,7 +6,7 @@
 export interface SearchResult {
     /** The ID of the source document or record this chunk belongs to. Use it with `GET /v1/documents/{id}` or `GET /v1/records/{id}` (depending on `sourceType`) to retrieve the full item. */
     documentId?: string | undefined;
-    /** The `externalId` you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when its search entry does not hold it yet; updating or reindexing the item adds it. */
+    /** The `externalId` you supplied for the source item, if any. Null when the item has none. */
     externalId?: string | undefined;
     /** The primary sort key — a higher value means a more relevant result — but its SCALE depends on `mode`. In HYBRID mode this is a Reciprocal Rank Fusion (RRF) value: 1/(60+rank) per leg the result appears in, summed across legs, so it is small and tightly clustered (a hit ranked top on one leg scores ~0.016; ranked top on both, ~0.033) and is NOT a 0-1 confidence — don't threshold against it as one. In SEMANTIC mode it is roughly a 0-1 cosine similarity. In TEXT mode it is derived from the result's rank, the same value as `textScore`. Never compare scores across modes. */
     score?: number | undefined;
@@ -14,7 +14,7 @@ export interface SearchResult {
     textScore?: number | undefined;
     /** The semantic (vector similarity) component of the score. 0 when the match came from keyword search only. */
     semanticScore?: number | undefined;
-    /** The exact text chunk that matched the query. Pass this to your model as the retrieved context. */
+    /** The exact text chunk that matched the query. Pass this to your model as the retrieved context. It, `contextText` and `snippet` can be null when the text of the record or document has changed since it was indexed, until the new text is indexed. */
     chunkText?: string | undefined;
     /** A broader passage surrounding the matched chunk. Use this instead of `chunkText` when you need more context — for example to avoid fragmentation when building a long-context prompt for a model. */
     contextText?: string | undefined;
@@ -22,10 +22,12 @@ export interface SearchResult {
     snippet?: string | undefined;
     /** Indicates what kind of source item this result came from: `Document` for documents ingested via `POST /v1/documents` or `POST /v1/documents/upload`, and `GenericRecord` for typed records created via `POST /v1/records`. Use this to branch when rendering a mix of documents and records from a unified search. */
     sourceType?: string | undefined;
-    /** The metadata you supplied for this item when you ingested it, such as its title, folder ID, and any custom fields you included. */
+    /** The metadata this item has now, such as its title, folder ID, and any custom fields you included. */
     metadata?: Record<string, unknown> | undefined;
     /** When this item was added to the search index, as an ISO-8601 UTC timestamp. Usually the same moment the source item was created, but not always: if the item was re-indexed onto a new index entry at some later point, this reports that later time. Use the item's own `createdAt` from documents.get / records.get when you need the source creation time. */
     createdAt?: string | undefined;
     /** The great-circle distance in meters, rounded to 0.1 m, from the `$near` point to this item's location. Present only when the request has a `$near` filter. */
     distanceMeters?: number | undefined;
+    /** How much of this item's text search covers. `FULL`: all the text that was read from the file. A file that yielded no text is also `FULL`, and so is a PDF whose scanned pages were not read: see the document's `ocr` and `extraction`. `PARTIAL`: not all of it; the rest is not found by search (`indexCoverageReason` on the document, when present, says why). Values may be added; treat a value you do not know as `PARTIAL`. */
+    indexCoverage?: string | undefined;
 }

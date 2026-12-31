@@ -2,7 +2,7 @@
 
 import type { BaseClientOptions, BaseRequestOptions } from "../../../../BaseClient.js";
 import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } from "../../../../BaseClient.js";
-import { mergeHeaders } from "../../../../core/headers.js";
+import { mergeHeaders, mergeOnlyDefinedHeaders } from "../../../../core/headers.js";
 import * as core from "../../../../core/index.js";
 import { mergeAdditionalBodyParameters } from "../../../../core/requestBody.js";
 import { handleNonStatusCodeError } from "../../../../errors/handleNonStatusCodeError.js";
@@ -26,7 +26,7 @@ export class ComplianceClient {
     }
 
     /**
-     * Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+     * Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. Each record or document the erasure deletes, and the user or entity itself when it is deleted, is charged like any other delete. Deleting a folder or schema this way is not charged. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
      *
      * @param {Vectros.ErasureRequest} request
      * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -35,6 +35,7 @@ export class ComplianceClient {
      * @throws {@link Vectros.PaymentRequiredError}
      * @throws {@link Vectros.ForbiddenError}
      * @throws {@link Vectros.ConflictError}
+     * @throws {@link Vectros.UnprocessableEntityError}
      * @throws {@link Vectros.TooManyRequestsError}
      * @throws {@link Vectros.ServiceUnavailableError}
      * @throws {@link errors.VectrosError}
@@ -42,6 +43,7 @@ export class ComplianceClient {
      *
      * @example
      *     await client.compliance.createErasureRequest({
+     *         idempotencyKey: "erase-8412",
      *         subjectType: "user"
      *     })
      */
@@ -56,10 +58,12 @@ export class ComplianceClient {
         request: Vectros.ErasureRequest,
         requestOptions?: ComplianceClient.RequestOptions,
     ): Promise<core.WithRawResponse<Vectros.ErasureRequestResponse>> {
+        const { idempotencyKey, ..._body } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
+            mergeOnlyDefinedHeaders({ "Idempotency-Key": idempotencyKey }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
@@ -73,7 +77,7 @@ export class ComplianceClient {
             contentType: "application/json",
             queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
             requestType: "json",
-            body: mergeAdditionalBodyParameters(request, requestOptions?.additionalBodyParameters),
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
             timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
             maxRetries: 0,
             abortSignal: requestOptions?.abortSignal,
@@ -94,6 +98,8 @@ export class ComplianceClient {
                     throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
                 case 409:
                     throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                case 422:
+                    throw new Vectros.UnprocessableEntityError(_response.error.body as unknown, _response.rawResponse);
                 case 429:
                     throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
                 case 503:
@@ -111,7 +117,7 @@ export class ComplianceClient {
     }
 
     /**
-     * Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+     * Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and of the shared rows that were kept). Requires a root API key.
      *
      * @param {Vectros.GetErasureRequestRequest} request
      * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -511,7 +517,7 @@ export class ComplianceClient {
     }
 
     /**
-     * Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Only this app is affected; other app contexts are other apps. The user's identity is removed too when this is the account's only app context. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+     * Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Data in your other app contexts is not touched. The user's identity record is deleted too, unless the user still has access or data in another app context of your account, is an owner of the account, or Vectros could not check this. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Each record or document it deletes, and the user's identity record when it is deleted, is charged to your Vectros account like any other delete. Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
      *
      * @param {Vectros.SelfErasureRequest} request
      * @param {ComplianceClient.RequestOptions} requestOptions - Request-specific configuration.

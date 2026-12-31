@@ -34,7 +34,7 @@ export interface GetAccessLogRequest {
     resourceId?: string;
     /** If true, return only reads that actually revealed a sensitive value in plaintext. */
     revealedSensitive?: boolean;
-    /** Return only reads made through this kind of execution: `agent-run`, `script` or `mcp-connector` (a session of one of your hosted MCP connectors). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null. */
+    /** Return only reads made through this kind of execution: `agent-run`, `script`, `mcp-connector` (a session of one of your hosted MCP connectors) or `migration-run` (a migration). Like the other filters, it can make a page shorter than `limit`; keep paging until `nextCursor` is null. */
     actingViaKind?: string;
     /** Opaque cursor from a previous page's `nextCursor`; pass it back to fetch the next page. */
     startFrom?: string;

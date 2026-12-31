@@ -371,7 +371,7 @@ export class FoldersClient {
     }
 
     /**
-     * Permanently deletes a folder. The folder must be empty — it must contain no documents, no records, and no sub-folders — and must not be protected. Your context's root folder is protected and cannot be deleted. Requires the `folders:d` scope.
+     * Permanently deletes a folder. The folder must be empty — it must contain no documents, no records, and no sub-folders — and must not be protected. Your context's root folder is protected and cannot be deleted. Requires the `folders:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
      *
      * @param {Vectros.DeleteFolderRequest} request
      * @param {FoldersClient.RequestOptions} requestOptions - Request-specific configuration.

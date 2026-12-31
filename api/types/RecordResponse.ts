@@ -22,7 +22,7 @@ export interface RecordResponse {
     payload?: Record<string, unknown> | undefined;
     /** True when this record's full payload is stored externally rather than inline. In that case list and lookup responses return only the indexed projection in `payload` unless `includePayload=true` was passed; fetching the record by id always returns the full payload. Null (omitted) for inline records. */
     payloadExternalized?: boolean | undefined;
-    /** Size in bytes of the full externalized payload. Present only when `payloadExternalized` is true. */
+    /** Size in bytes of the whole stored payload, including fields that this response leaves out or redacts. Present only when `payloadExternalized` is true. */
     payloadBytes?: number | undefined;
     /** True when THIS response returned only a PARTIAL payload — a large record's bulk fields are omitted from `payload` because you did not request them (a list or lookup without `includePayload=true`). Unlike `payloadExternalized` (which is also true on a by-id read that DID return the full payload), this tells you the payload in hand is incomplete. To get the full payload, fetch the record by id (`GET /v1/records/{id}`) or pass `includePayload=true`. To UPDATE such a record, use `PATCH` (which preserves omitted fields) — a `PUT` built from this response would clear the omitted fields unless you pass `?allowClear=true`. It is also true when the full payload could not be read for this response (a list, lookup or batch get with `includePayload=true`, a by-id read, or a create that returns an existing record); read the record by id again to get it. Null (omitted) when the payload is complete. */
     payloadPartial?: boolean | undefined;

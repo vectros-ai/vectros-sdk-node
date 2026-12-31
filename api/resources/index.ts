@@ -16,6 +16,8 @@ export * as identity from "./identity/index.js";
 export * from "./identity/types/index.js";
 export * from "./inference/client/requests/index.js";
 export * as inference from "./inference/index.js";
+export * from "./migrations/client/requests/index.js";
+export * as migrations from "./migrations/index.js";
 export * from "./public/client/requests/index.js";
 export * as public_ from "./public/index.js";
 export * from "./public/types/index.js";

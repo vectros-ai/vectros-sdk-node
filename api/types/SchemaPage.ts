@@ -10,4 +10,8 @@ export interface SchemaPage {
     data?: Vectros.SchemaResponse[] | undefined;
     /** An opaque cursor for the next page. Pass it back as the `startFrom` query parameter to continue paging; null when there are no more results. **Treat it as opaque** — echo it back unmodified, and never parse, construct, store long-term or compare it. Its format is unspecified, differs between endpoints, and changes between releases. A cursor is valid only for the exact query that returned it: keep every other parameter identical while paging. */
     nextCursor?: (string | null) | undefined;
+    /** True when this answer may lack items you can read. `incompleteReasons` says why. Absent otherwise. Only `nextCursor` says whether there are more pages. */
+    incompleteResults?: (boolean | null) | undefined;
+    /** Why items may be missing. `memberships_limited`: you have more memberships than one request reads, so items you can read only through the others are left out. */
+    incompleteReasons?: (string[] | null) | undefined;
 }

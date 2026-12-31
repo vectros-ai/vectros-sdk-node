@@ -32,10 +32,12 @@ export interface DeletionCertificate {
     tenants?: Vectros.DeletionCertificateTenant[] | undefined;
     /** An account deletion only: the counts of the account-level stores, by the same rule as `counts`. */
     accountStores?: Record<string, number> | undefined;
-    /** Where copies can still exist after the deletion, and the latest date each can survive until: the search index storage, earlier versions of stored files, the backup and recovery copies the platform keeps for a limited time and then removes automatically, and, after a context delete or an end-subject erasure, data exports taken before the deletion. None of them is served by the API except a data export, which stays downloadable with your root key until it expires. */
+    /** Where copies can still exist after the deletion, and the latest date each can survive until: the search index storage, earlier versions of stored files and working copies made while a file is being read, the backup and recovery copies the platform keeps for a limited time and then removes automatically, and, after a context delete or an end-subject erasure, data exports taken before the deletion. None of them is served by the API except a data export that was not withdrawn, which stays downloadable until it expires. Not listed here: an answer stored under an `Idempotency-Key`; a request repeated with the same key and the same credential can get it for up to 24 hours. */
     residuals?: Vectros.DeletionCertificateResidual[] | undefined;
     /** After an end-subject erasure or a context delete only: the stores where a copy may remain because its removal was started and not yet confirmed when the certificate was issued, listed here instead of being counted as done (a store is listed whether or not it held a copy). Each entry names the store and the latest date a copy can survive until. None of these copies is served by the API. */
     pending?: Vectros.DeletionCertificatePending[] | undefined;
+    /** After an end-subject erasure only: how many rows were kept because another owner also owns them, and what was done with them. Absent on certificates issued before this member existed. */
+    retained?: Vectros.DeletionCertificateRetained | undefined;
     /** `SHA-256`. */
     fingerprintAlgorithm?: string | undefined;
     /** Lower-case hexadecimal SHA-256 of this certificate without its `fingerprint` member, written as canonical JSON (RFC 8785: members sorted, no whitespace, whole numbers only). Recompute it from the JSON you received to check that your copy is unchanged. */

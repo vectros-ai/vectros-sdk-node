@@ -18,7 +18,7 @@ export interface RagRequest {
     search?: Vectros.RagSearch;
     /** Maximum number of tokens to generate. Defaults to 1024; a value below 1 is refused with a 400, and one above the maximum of 4096 is lowered to it. */
     maxTokens?: number;
-    /** Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default. */
+    /** Sampling temperature, between 0.0 and 1.0. Defaults to 0.3, favoring more deterministic, retrieval-grounded answers. Ignored for a model that does not accept sampling settings (`claude-haiku-5-5`, `claude-sonnet-5`, `claude-sonnet-5-5`, `claude-sonnet-5-6`, `claude-opus-5-5` and `amazon-ergo-1`), which then samples at its own default. */
     temperature?: number;
     /** Opt this request into global (non-US) region serving for lower cost. Requires a signed global-processing waiver on your account that permits per-request override; otherwise the request is rejected with 403. When omitted, the request follows your account's default residency setting. */
     allowGlobalRegion?: boolean;

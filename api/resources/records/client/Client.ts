@@ -190,7 +190,7 @@ export class RecordsClient {
     /**
      * Writes up to 50 records per request in `best_effort` mode and up to 50 with `atomicity: all_or_nothing`, in a single request. Each item in `items` has exactly the same shape, and goes through exactly the same validation, authorization and idempotency rules, as the body of a single `POST /v1/records` — including schema validation, `externalId` idempotency, unique-field enforcement, and the `records:c:<type>` scope check, which is applied per item against that item's own record type. A batch is not a way to write a type your credential could not write one at a time.
      *
-     * `atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
+     * `atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of stored entries rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more entry per record: up to 48 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
      *
      * Within one `all_or_nothing` batch a unique value cannot move from one record to another: an item that takes an `externalId` or `unique` value another item in the same batch releases is refused with the whole batch. Send the two writes in separate requests.
      *
@@ -838,6 +838,108 @@ export class RecordsClient {
     }
 
     /**
+     * Deletes a record only if every condition in `where` holds for the values it holds at the moment it is deleted: use it to discard a draft nobody has submitted, or to clean up a claim that has not been renewed, when another request may be changing the record at the same time. If a condition does not hold, nothing is deleted and the request is refused with `DELETE_IF_CONDITION_NOT_MET`; do not repeat it unchanged, read the record. A change to a field you do not test does not refuse it. Apart from the conditions it deletes as `DELETE /v1/records/{id}` does, with the same version-history entry and delete triggers, except that a record another request deletes first, while this one runs, is `404`. A string, number, boolean, date, instant, enum or reference field can be tested unless it is sensitive (otherwise `400` `DELETE_IF_FIELD_NOT_ELIGIBLE`). When the record's payload is stored externally (see `payloadExternalized` on the record), only fields declared `inline: true` can be tested; any other is `400` `DELETE_IF_PAYLOAD_EXTERNALIZED`. Send an `Idempotency-Key` to make a retry safe. Requires both the `records:d:<type>` and the `records:r:<type>` scope, because the answer tells you something about the values you test, with ownership checked as for deleting and reading the record. Charged as a record delete.
+     *
+     * @param {Vectros.RecordDeleteIfRequest} request
+     * @param {RecordsClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.BadRequestError}
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ConflictError}
+     * @throws {@link Vectros.UnprocessableEntityError}
+     * @throws {@link Vectros.TooManyRequestsError}
+     * @throws {@link Vectros.InternalServerError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.records.deleteRecordIf({
+     *         idempotencyKey: "discard-draft-8412",
+     *         id: "id",
+     *         where: {
+     *             "status": {
+     *                 "eq": "draft"
+     *             }
+     *         }
+     *     })
+     */
+    public deleteRecordIf(
+        request: Vectros.RecordDeleteIfRequest,
+        requestOptions?: RecordsClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.RecordDeleteIfResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__deleteRecordIf(request, requestOptions));
+    }
+
+    private async __deleteRecordIf(
+        request: Vectros.RecordDeleteIfRequest,
+        requestOptions?: RecordsClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.RecordDeleteIfResponse>> {
+        const { id, idempotencyKey, ..._body } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            mergeOnlyDefinedHeaders({ "Idempotency-Key": idempotencyKey }),
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/records/${core.url.encodePathParam(id, errors.VectrosError)}/delete-if`,
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: 0,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.RecordDeleteIfResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new Vectros.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 409:
+                    throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                case 422:
+                    throw new Vectros.UnprocessableEntityError(_response.error.body as unknown, _response.rawResponse);
+                case 429:
+                    throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
+                case 500:
+                    throw new Vectros.InternalServerError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "POST", "/v1/records/{id}/delete-if");
+    }
+
+    /**
      * Counts the records of a type, optionally narrowed by a lookup match (the same fields and rules as `POST /v1/records/lookup`) or by owner (`userId`, `scope`, as on `GET /v1/records`), and can compute `sum`, `min`, `max` and `avg` of a field and a count grouped by a field in the same call. Only records you can read are counted, exactly the records paging the equivalent lookup or list would return.
      *
      * One call examines at most 10,000 records, 20 MB of data or 10 seconds, whichever comes first. When it stops before the end, `complete` is false, `count` is a lower bound, and `nextCursor` continues the aggregate: pass it back as `startFrom` with the rest of the request unchanged, and combine the results (counts and sums add, take the smallest `min` and the largest `max`, recompute `avg` from `sum` and `valueCount`; group counts add exactly while every call's `groups.complete` is true). The result is exact or a stated lower bound, never an estimate. It is not a snapshot: a record written while an aggregate is being continued can be counted twice or not at all, since each call counts the records as it reads them.
@@ -1362,7 +1464,7 @@ export class RecordsClient {
     }
 
     /**
-     * Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+     * Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
      *
      * @param {Vectros.GetRecordVersionsRequest} request
      * @param {RecordsClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -1641,5 +1743,115 @@ export class RecordsClient {
         }
 
         return handleNonStatusCodeError(_response.error, _response.rawResponse, "POST", "/v1/records/{id}/restore");
+    }
+
+    /**
+     * Sets one or more fields of a record only if every condition in `where` holds, as a single database operation. The conditions are checked against the values the record holds at that moment. When the change itself makes a condition false, only one of several racing requests succeeds: use it to claim a job, move a record from one status to the next, or take a lease. Unlike an update with `expectedVersion`, a change to an unrelated field does not refuse it. If a condition does not hold, nothing changes and the request is refused with `SET_IF_CONDITION_NOT_MET`; do not repeat it unchanged, read the record. New values are validated as an update validates them. The record's `version` and update time change as for any update, and it records a version-history entry and fires the type's update triggers. A field can be set when it is a string, number, boolean, date, instant or enum that is not sensitive, not listed in the `fields` of the type's public view, not that view's `publishWhen` field, not an address source of a `geo` field and not the field that names the person of a membership; a searchable or filterable field only on a record whose `indexMode` is `NONE`; a lookup field, or a lookup's `sortBy`, unless the lookup is `unique`, `rangeEnabled` or beyond the type's fast-lookup budget (an `allowOverflow` or composite lookup) (otherwise `400` `SET_IF_FIELD_NOT_ELIGIBLE`). Any of those types, and a reference (`eq`, `in` and `exists`), can be tested in `where` unless it is sensitive. When the record's payload is stored externally (see `payloadExternalized` on the record), only fields declared `inline: true` can be set or tested; any other is `400` `SET_IF_PAYLOAD_EXTERNALIZED`. Send an `Idempotency-Key` to make a retry safe. Requires both the `records:u:<type>` and the `records:r:<type>` scope, because the answer tells you something about the values you test, with ownership checked as for updating and reading the record. Charged as a record update.
+     *
+     * @param {Vectros.RecordSetIfRequest} request
+     * @param {RecordsClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.BadRequestError}
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ConflictError}
+     * @throws {@link Vectros.UnprocessableEntityError}
+     * @throws {@link Vectros.TooManyRequestsError}
+     * @throws {@link Vectros.InternalServerError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.records.setRecordIf({
+     *         idempotencyKey: "claim-8412",
+     *         id: "id",
+     *         set: {
+     *             "status": "claimed",
+     *             "claimedBy": "worker-7"
+     *         },
+     *         where: {
+     *             "status": {
+     *                 "eq": "ready"
+     *             },
+     *             "leaseUntil": {
+     *                 "lt": {},
+     *                 "orAbsent": true
+     *             }
+     *         }
+     *     })
+     */
+    public setRecordIf(
+        request: Vectros.RecordSetIfRequest,
+        requestOptions?: RecordsClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.RecordSetIfResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__setRecordIf(request, requestOptions));
+    }
+
+    private async __setRecordIf(
+        request: Vectros.RecordSetIfRequest,
+        requestOptions?: RecordsClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.RecordSetIfResponse>> {
+        const { id, idempotencyKey, ..._body } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            mergeOnlyDefinedHeaders({ "Idempotency-Key": idempotencyKey }),
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/records/${core.url.encodePathParam(id, errors.VectrosError)}/set-if`,
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: 0,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.RecordSetIfResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new Vectros.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 409:
+                    throw new Vectros.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                case 422:
+                    throw new Vectros.UnprocessableEntityError(_response.error.body as unknown, _response.rawResponse);
+                case 429:
+                    throw new Vectros.TooManyRequestsError(_response.error.body as unknown, _response.rawResponse);
+                case 500:
+                    throw new Vectros.InternalServerError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(_response.error, _response.rawResponse, "POST", "/v1/records/{id}/set-if");
     }
 }

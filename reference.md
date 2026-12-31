@@ -1643,7 +1643,7 @@ await client.auth.getRoleVersions({
 <dl>
 <dd>
 
-Returns full usage detail for the requested calendar month, broken down by category (search, documents, records, and trigger-script execution time) with per-category credit estimates and a split between your live and test environments. Defaults to the current month when `year` and `month` are omitted. Requires the `billing:r` scope on scoped tokens; API keys always have access. **A token confined to a single app context sees only that context's usage**: totals, the environment split, and the `contexts` breakdown narrow to it, and the environment your context is not bound to is omitted (`null`), not zeroed. Only a token with cross-context reach sees your full account-wide totals. Two exceptions to the narrowing, since they have no per-context breakdown to narrow to: `reads.calls.used`/`reads.dataOut.bytes` (metered per account, not per context) read as `0` for a confined token rather than a narrowed figure — the corresponding overage-credit charge fields narrow correctly; and `credits.limit` stays your whole plan's ceiling, so `credits.remaining` may overstate the account's true remaining room (`credits.admissionLimit`, `credits.includedCredits` and `credits.overage` are not reported to a confined token). The `execution` section narrows correctly for a confined token, like the other per-context charge fields — but note its credits carry sub-credit remainders forward across your whole account for the period, so compare `execution.creditsMilli` against your account-wide figure rather than recomputing it from one context's `billableMillis`.
+Returns full usage detail for the requested calendar month, broken down by category (such as search, documents, records and script execution time) with per-category credit estimates and a split between your live and test environments. Defaults to the current month when `year` and `month` are omitted. Requires the `billing:r` scope on scoped tokens; API keys always have access. **A token confined to a single app context sees only that context's usage**: totals, the environment split, and the `contexts` breakdown narrow to it, and the environment your context is not bound to is omitted (`null`), not zeroed. Only a token with cross-context reach sees your full account-wide totals. Two exceptions to the narrowing, since they have no per-context breakdown to narrow to: `reads.calls.used`/`reads.dataOut.bytes` (metered per account, not per context) read as `0` for a confined token rather than a narrowed figure — the corresponding overage-credit charge fields narrow correctly; and `credits.limit` stays your whole plan's ceiling, so `credits.remaining` may overstate the account's true remaining room (`credits.admissionLimit`, `credits.includedCredits` and `credits.overage` are not reported to a confined token). The `execution` section narrows correctly for a confined token, like the other per-context charge fields — but note its credits carry sub-credit remainders forward across your whole account for the period, so compare `execution.creditsMilli` against your account-wide figure rather than recomputing it from one context's `billableMillis`.
 </dd>
 </dl>
 </dd>
@@ -1773,7 +1773,7 @@ await client.auth.getIssuer({
 <dl>
 <dd>
 
-Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended issuer's tokens are rejected identically to an unregistered issuer at exchange time), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
+Updates the mutable fields of a registered issuer: `subClaim`, `emailClaim`, `userinfoUri`, `emailVerifiedCheck`, `capturedClaims`, `acceptedIdTokenClientIds`, `authorizedParties`, `restrictedToDomain` (a new non-blank value must already be a VERIFIED domain for your account; an empty string clears it where permitted; see `IssuerUpdateRequest.restrictedToDomain` for the full semantics), `status` (`active`/`suspended` — a registration awaiting verification (`pending_verification`) accepts no status change until it is verified; a suspended registration is not used at token exchange, see `IssuerUpdateRequest.status`), and `selfSignupPolicies`. Fields omitted from the body are left unchanged (partial update). `issuer`, `jwksUri`, `audience`, and `contextId` are trust-anchor / routing-pin fields and are immutable via this route — supplying a value that differs from the current registration is rejected with 400; supplying the current value back is a no-op. Rotating a trust anchor requires deleting and re-registering the issuer, which is itself refused while any user is bound through it. **`subClaim` is identity-determining, not merely cosmetic**: it names which verified JWT claim is read as the federated user's identifier, so changing it on an issuer that already has bound users would silently re-identify (or, under self-signup, orphan) every one of them — changing it is therefore refused once any user has bound through this issuer, the same guard `DELETE` already applies, and is only free before the first real login. Requires a root API key or the bootstrap's provisioning capability, gated identically to every other operation on this surface. A credential confined to one app context may only update an issuer registered in that context; naming one registered in another context returns 404, identically to a nonexistent issuerId. A root API key may update any issuer.
 </dd>
 </dl>
 </dd>
@@ -2035,7 +2035,7 @@ await client.auth.registerIssuer({
 <dl>
 <dd>
 
-Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An issuer that many organizations share, for example that of Google (`https://accounts.google.com`), GitHub Actions, gitlab.com or personal Microsoft accounts, is not approved: register it with `restrictedToDomain`, or register an identity provider of your own. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
+Asks Vectros to approve a `pending_verification` registration that cannot be verified with a claim challenge: you cannot add a claim at the identity provider, or the issuer publishes no OpenID Connect discovery document. An operator can approve an issuer that many organizations share, for example that of Google (`https://accounts.google.com`). Self-signup with Google needs `restrictedToDomain` or `authorizedParties`. With personal Microsoft accounts it needs `authorizedParties`. GitHub Actions and gitlab.com cannot have self-signup. Until Vectros approves it, the registration accepts no tokens. The first request extends the challenge to 30 days from the request; repeating it updates the note. After a denial you may request once more. Requires a root API key or the provisioning capability. A credential confined to one app context can only request approval for an issuer registered in that context; any other issuerId returns 404.
 </dd>
 </dl>
 </dd>
@@ -2287,7 +2287,7 @@ await client.auth.listProfilesForPrincipal({
 <dl>
 <dd>
 
-Lists the publishable app keys of your credential's environment, active and revoked, a page at a time. A credential confined to one app context lists only that context's keys, so its page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `startFrom`, until it is null. A server key's secret is never listed. Requires the `public-keys:r` scope.
+Lists the publishable app keys of your credential's environment, active and revoked, a page at a time. A credential confined to one app context lists only that context's keys, so its page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `startFrom`, until it is null. Server secrets and token secrets are never listed. Requires the `public-keys:r` scope.
 </dd>
 </dl>
 </dd>
@@ -2350,7 +2350,7 @@ await client.auth.listPublicAppKeys();
 <dl>
 <dd>
 
-Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key. Requires the `public-keys:c` scope.
+Issues a publishable app key for one app context. Anonymous visitors send it as the `k` query parameter to read that context's public views; it grants nothing else. A browser key (`pub`) is meant to ship in web pages. A server key (`pubs`) also gets a server secret, returned in this response, which your server sends in the `X-Vectros-Public-Server-Secret` header. Requests that carry it get a higher limit on uncached reads and searches, 10 times a browser key's. One address is still limited to 9,000 public requests per 5 minutes across all keys. A browser key issued with `tokenMode` `required` also gets a token secret, returned in this response: your server uses it to sign a short-lived token for each visitor, and every request with the key must carry one in the `X-Vectros-Public-Token` header. An app context holds at most two active keys, browser and server keys counted together. To replace a key without a gap, the context must hold only one active key: issue the new key, move your pages to it, then revoke the old one. If it already holds two, revoke the older key first: revoking a key also revokes every older key of the app context, so revoking the newer one revokes both. Pages using a revoked key stop working until you issue its replacement. Send an `Idempotency-Key` header to retry safely: a retry returns the key the first request issued, with the same server secret for a server key and the same token secret for a key that requires tokens. Requires the `public-keys:c` scope.
 </dd>
 </dl>
 </dd>
@@ -2804,6 +2804,401 @@ await client.auth.exchangeToken({
 <dd>
 
 **requestOptions:** `AuthClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+## Migrations
+<details><summary><code>client.migrations.<a href="/src/api/resources/migrations/client/Client.ts">listMigrationFailures</a>({ ...params }) -> Vectros.MigrationFailurePage</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+The records a migration's script could not finish with, newest first, each with what went wrong. A failure is listed for 30 days. To try these records again, start a migration with `failuresOf`. Requires the `migrations:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.migrations.listMigrationFailures({
+    id: "9f86d081884c7d659a2feaa0c55ad015"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.ListMigrationFailuresRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `MigrationsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="/src/api/resources/migrations/client/Client.ts">getMigration</a>({ ...params }) -> Vectros.Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+A migration, its status and its counts so far. Requires the `migrations:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.migrations.getMigration({
+    id: "9f86d081884c7d659a2feaa0c55ad015"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.GetMigrationRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `MigrationsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="/src/api/resources/migrations/client/Client.ts">listMigrations</a>({ ...params }) -> Vectros.MigrationPage</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+The migrations of your app context, newest first, dry runs included. Requires the `migrations:r` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.migrations.listMigrations();
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.ListMigrationsRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `MigrationsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="/src/api/resources/migrations/client/Client.ts">startMigration</a>({ ...params }) -> Vectros.Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Runs one of your scripts over the records a type already has, in the background, a batch at a time. The script receives each batch as `input.records` and changes the records itself, so its writes are ordinary ones: they are versioned, charged, and fire webhooks and triggers. The writes of one batch are saved together or not at all. A record the script cannot finish with is listed as a failure and the migration goes on. Records created after the start are not walked. Use `dryRun` first to see what the script would do. One migration runs per type at a time, and two in each environment (live and test separately). If a migration started with the same request is still running, that one is returned when you hold `migrations:r`. Send an `Idempotency-Key` to make a retry safe after the first migration has ended too. Requires the `migrations:c` scope, and `scripts:x` on the script.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.migrations.startMigration({
+    idempotencyKey: "backfill-region-2027-01",
+    schemaId: "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    scriptRef: {
+        name: "notify-assignee",
+        version: "3"
+    },
+    principalId: "usr_1a2b3c4d"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.MigrationRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `MigrationsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="/src/api/resources/migrations/client/Client.ts">resumeMigration</a>({ ...params }) -> Vectros.Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Continues a migration that was stopped, failed or reached the credit limit, from where it was. Records already walked, the failed ones included, are not walked again; start a migration with `failuresOf` to try those. Whoever resumes needs everything starting it needs. Requires the `migrations:u` scope, and `scripts:x` on the script.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.migrations.resumeMigration({
+    id: "9f86d081884c7d659a2feaa0c55ad015"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.ResumeMigrationRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `MigrationsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.migrations.<a href="/src/api/resources/migrations/client/Client.ts">stopMigration</a>({ ...params }) -> Vectros.Migration</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Stops a migration or dry run. A batch being run when you stop it is not saved. Records already changed stay changed and stay charged. Resume the migration to go on from where it stopped. Stopping one that has already ended changes nothing, except that one waiting at the credit limit no longer continues by itself. Requires the `migrations:u` scope.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.migrations.stopMigration({
+    id: "9f86d081884c7d659a2feaa0c55ad015"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.StopMigrationRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `MigrationsClient.RequestOptions` 
     
 </dd>
 </dl>
@@ -3414,7 +3809,7 @@ await client.agents.listRuns();
 <dl>
 <dd>
 
-Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account the run reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
+Starts a run of a stored agent and streams what it does as Server-Sent Events. The response is always `text/event-stream` once the run has started, whatever `Accept` you send (a request refused before the run starts is answered with JSON); its `X-Vectros-Run-Id` header names the run. The run's tool calls act as you, with your own permissions, and only through the tools the agent lists. On a prepaid account a run on a platform model reserves its budget from your inference balance when it starts and returns what its model calls did not use when it ends; a run of an agent with a `providerAlias` reserves nothing, and your provider bills you for its model calls. A fixed fee per run, tool calls and run time are billed separately, against your plan. Read each event's `type`; ignore types and fields you do not know; stop at the event with `terminal: true`. A stream that ends without one: read the run with `GET /v1/runs/{id}`. Closing the stream stops the run only on a best-effort basis. Requires the `runs:c` scope (a grant naming an agent, `runs:c:<agent>`, starts only that agent), and agent runs switched on for your tenant by an account owner.
 </dd>
 </dl>
 </dd>
@@ -4002,6 +4397,71 @@ await client.connectors.deleteConnectorSession({
 </dl>
 </details>
 
+<details><summary><code>client.connectors.<a href="/src/api/resources/connectors/client/Client.ts">getConnectorSignIns</a>({ ...params }) -> Vectros.ConnectorSignInsResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Returns when a sign-in through this connector was last sent to the identity provider, came back and completed, and when each kind of problem last happened, over the past 30 days. Use it to find out why members cannot sign in. It names no member. A time is recorded at most once a minute. Requires a root API key or the provisioning capability. A credential confined to one app context sees only that context's connector; any other reads as not found.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.connectors.getConnectorSignIns({
+    connectorId: "con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.GetConnectorSignInsRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `ConnectorsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.connectors.<a href="/src/api/resources/connectors/client/Client.ts">setConnectorIdpClientSecret</a>({ ...params }) -> void</code></summary>
 <dl>
 <dd>
@@ -4411,7 +4871,7 @@ await client.documents.updateDocument({
 <dl>
 <dd>
 
-Permanently deletes the document and removes it from the search index. While its version history and its stored text or file are still kept, `POST /v1/documents/{id}/restore` can bring it back as a new document, without the values of its sensitive fields. The text or file is kept only for the recovery window (`recoveryWindowDays`, 35 days by default); after that, or without version history, or for a public-media document, the deletion cannot be undone. Requires the `documents:d` scope.
+Permanently deletes the document and removes it from the search index. While its version history and its stored text or file are still kept, `POST /v1/documents/{id}/restore` can bring it back as a new document, without the values of its sensitive fields. The text or file is kept only for the recovery window (`recoveryWindowDays`, 35 days by default); after that, or without version history, or for a public-media document, the deletion cannot be undone. Requires the `documents:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>
@@ -4808,7 +5268,7 @@ await client.documents.getDocumentText({
 <dl>
 <dd>
 
-Returns the audit trail of changes (CREATE, UPDATE, DELETE) for a document. History is recorded only for documents bound to a schema that has audit history enabled (the default for typed documents); untyped documents have no version history. The response is a `{data, nextCursor}` envelope. Requires the `documents:r` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+Returns the audit trail of changes (CREATE, UPDATE, DELETE) for a document. History is recorded only for documents bound to a schema that has audit history enabled (the default for typed documents); untyped documents have no version history. The response is a `{data, nextCursor}` envelope. Requires the `documents:r` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
 </dd>
 </dl>
 </dd>
@@ -5011,7 +5471,7 @@ await client.documents.restoreDocumentVersion({
 <dl>
 <dd>
 
-Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. So is any file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers), which are stored without their text being read. Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload` and `fileName` (as the `title`) are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
+Starts a file-based document by returning a short-lived presigned S3 PUT URL. Upload the file bytes directly to `uploadUrl`; the document is then automatically queued for text extraction and asynchronous indexing. Any type of file can be uploaded. Text is extracted only from document formats (plain text, CSV, TSV, Markdown, JSON, YAML, HTML, XML, PDF, RTF, Word, Excel, PowerPoint, Outlook messages, OpenDocument, EPUB, e-mail messages and mbox exports, WordPerfect, Visio, Publisher, OneNote and Apple iWork), and which format a file is in is decided from its content, not from `fileType`. Any other file (audio, video, images, archives such as zip) is stored and can be downloaded, but is not read: its `extraction.outcome` is `NOT_EXTRACTED`. The exception is a JPEG, PNG or TIFF image when `ocr` is `on`, which is read with OCR; each page read is charged on top of the upload. Nor is any other file over 51,000,000 bytes; above that size the request is refused unless the file's type, as given in `fileType` or inferred from the extension of `fileName`, is one text is never extracted from (see `size`). **Each upload is charged when its file arrives:** 0.1 credit for any file over 51,000,000 bytes, and for an image, audio or video file in a format the upload recognizes from its content (PNG, JPEG, GIF, TIFF, WebP, HEIC, HEIF, AVIF and Photoshop images; MP3 with an ID3 tag, WAV, FLAC, MIDI and M4A audio; MP4, QuickTime, M4V, 3GP, AVI, Matroska and WebM video, and other MP4-family containers). Any other file, including an image, audio or video file in another format (such as SVG or BMP), an archive, an executable or a file of unrecognized type, and an image for a document of a public-media type, costs 0.1 credit plus 0.02 credit for every started 1,000,000 bytes after the first (a 5,000,000-byte PDF or zip costs 0.18 credit). A re-upload is a new upload and is charged again. If the price of the declared `size` does not fit within your account's remaining credit limit for the month, this request is refused (`402`). If it no longer fits when the file arrives, the file is deleted without being processed and nothing is charged: the document's `indexFailure.code` is `SUBSCRIPTION_LIMIT_EXCEEDED`. Supplying an `externalId` makes this idempotent — re-initiating an upload with the same `externalId` re-issues a fresh presigned URL for the SAME existing document, targeting a newly-staged object rather than the document's current one — your PUT lands there first, and the document only adopts it once the upload is validated (so a re-upload inherently replaces the file body) rather than creating a duplicate. For a document of a public-media type the file is never replaced: while its upload is still pending, the same request issues a URL for the SAME object instead, and once the upload has arrived it is refused (`409`, errorCode `PUBLIC_MEDIA_IMMUTABLE`). An image uploaded as a document of a public-media type is re-encoded: to PNG when it has transparency, otherwise to JPEG, with its longest edge at most 2048 pixels; an animated GIF or WebP keeps only its first frame. The response's `created` field (and the HTTP status — 201 when a new document was minted, 200 when an existing one was matched) tells the two apart. With `?upsert=true`, the submitted `payload` and `fileName` (as the `title`) are also applied to the matched document (file-body divergence cannot be diffed at upload-init — the bytes have not arrived yet — so the re-upload itself replaces the body). Creating a NEW document requires the `documents:c` scope. Re-uploading over an EXISTING document overwrites (and re-indexes) its body, so it is an update: it requires the `documents:u` scope (as does `?upsert=true` for the metadata). **Your PUT to `uploadUrl` MUST send every header in the response's `requiredHeaders`, with its value unchanged** (`Content-Type` and `If-None-Match`; older clients read the latter from `requiredHeaderName` and `requiredHeaderValue`). Each is a signed part of the presigned request — the PUT never reaches this service either way, so neither failure uses this API's JSON error shape. Omitting one, or sending a different value, invalidates the request's signature and S3 rejects it with a 403 `SignatureDoesNotMatch`. Sending `If-None-Match: *` makes the URL single-use: `requiredHeaderName` is always `If-None-Match` and `requiredHeaderValue` is always `*` — a create, a recovery upload for a document whose earlier file is missing, and a re-upload ALL target a freshly-minted, never-written key (for a pending public-media document, its not-yet-written object), so the same S3 conditional-write precondition applies uniformly (S3's own documented conditional-write behavior): a replay after the object already exists (from your own completed PUT, or anyone else's) fails with `412 Precondition Failed`; a replay after the object was deleted and never re-created finds an absent key again and can succeed — single-use is a property of the object's existence, not a one-time token. **Either precondition can also fail with `409 Conflict` if your PUT genuinely races a concurrent delete on the same object.** Whichever of `412` or `409` you receive, the remedy is the same: call this endpoint again for a fresh URL rather than retrying the same PUT — a fresh call targets a new key (for a public-media document, see above), so it is never subject to whatever raced the previous one. Supplying `externalId` WITHOUT `schemaId` is refused (`400`) unless you also pass `confirmUntyped=true` — externalId uniqueness is scoped per schema, so omitting `schemaId` by mistake would otherwise silently create a separate untyped document instead of targeting the typed one you likely meant. **`size`, the exact length of the file in bytes, is required** (without it, `400` with errorCode `SIZE_REQUIRED`). The upload is bound: the file's media type and its length are part of `uploadUrl`'s signature, so a PUT with another `Content-Type` or another length is refused with `403 SignatureDoesNotMatch` before anything is stored. An empty file cannot be uploaded. For a public-media type, a `429` with errorCode `PUBLIC_MEDIA_BACKLOG_FULL` means too many images in this app context are waiting to be set on a record: set or delete some, then try again (no `Retry-After`).
 </dd>
 </dl>
 </dd>
@@ -5347,7 +5807,7 @@ await client.identity.updateEntity({
 <dl>
 <dd>
 
-Permanently deletes an entity. This action cannot be undone. Requires the `entities:d:<namespace>` scope.
+Permanently deletes an entity. This action cannot be undone. Requires the `entities:d:<namespace>` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>
@@ -5484,7 +5944,7 @@ await client.identity.lookupEntities({
 <dl>
 <dd>
 
-Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+Returns the audit trail of changes made to an entity, newest first. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. Requires the `entities:r:<namespace>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
 </dd>
 </dl>
 </dd>
@@ -6338,7 +6798,7 @@ await client.identity.userExistsByEmail({
 <dl>
 <dd>
 
-Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. A credential that may update users and has no reveal scope is not shown entries that changed only sensitive values. Returns a page in the `{data, nextCursor}` envelope. Requires the `users:r` scope.
+Returns the audit trail of changes to a user, most recent first, including after the user has been deleted. Identity history is always recorded. Post-delete, this is readable by an account-level (root) API key only — a context-confined credential 404s after the delete, the same response it would get for a nonexistent id. Sensitive field values are redacted when an entry is written; an entry stored without that redaction (if the schema declared the field sensitive after the entry was written) has them masked when served, unless your credential may reveal them. A credential that may update users and has no reveal scope is not shown entries that changed only sensitive values. Returns a page in the `{data, nextCursor}` envelope. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null. Requires the `users:r` scope.
 </dd>
 </dl>
 </dd>
@@ -6404,7 +6864,7 @@ await client.identity.getUserVersions({
 <dl>
 <dd>
 
-Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
+Submits an erasure request for a single end-subject (a user, or an identity entity in any namespace). Erasure deletes the records, documents, folders and record schemas the subject solely owns across the declared contexts (and, for a user, its access profiles there), plus its identity and lookup rows when all contexts are covered. A folder that still holds, or a schema that is still used by, something the erasure does not delete is kept and still names the subject. Rows co-owned with another owner scope or principal are kept, except a record or document whose schema's `erasedWith` lists the subject's dimension (`userId` or `scope:<namespace>`), which is deleted; read-access log entries are not erased. Each record or document the erasure deletes, and the user or entity itself when it is deleted, is charged like any other delete. Deleting a folder or schema this way is not charged. The request is asynchronous: it returns 202 with a `requestId`; poll `GET /v1/erasure-requests/{id}` until the job completes to obtain the result summary. Requires a root API key — a scoped credential is rejected with 403.
 </dd>
 </dl>
 </dd>
@@ -6420,6 +6880,7 @@ Submits an erasure request for a single end-subject (a user, or an identity enti
 
 ```typescript
 await client.compliance.createErasureRequest({
+    idempotencyKey: "erase-8412",
     subjectType: "user"
 });
 
@@ -6469,7 +6930,7 @@ await client.compliance.createErasureRequest({
 <dl>
 <dd>
 
-Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and shared rows left intact). Requires a root API key.
+Polls an erasure request by id. While the job is still running this returns its status only; once it completes, the response also includes the result summary (which contexts were swept, per-context deletion counts, whether the identity was kept, and reports of dangling references and of the shared rows that were kept). Requires a root API key.
 </dd>
 </dl>
 </dd>
@@ -6785,7 +7246,7 @@ await client.compliance.getPendingSelfErasure();
 <dl>
 <dd>
 
-Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Only this app is affected; other app contexts are other apps. The user's identity is removed too when this is the account's only app context. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
+Schedules the deletion of the signed-in user's own account in this app: their data in this app context and their access to it. Data in your other app contexts is not touched. The user's identity record is deleted too, unless the user still has access or data in another app context of your account, is an owner of the account, or Vectros could not check this. The deletion starts after the app's waiting period (`selfErasureGraceDays`, default 7 days), during which the user can cancel it, and the user is emailed when it is scheduled and when it completes (to the verified email in the ID token). Each record or document it deletes, and the user's identity record when it is deleted, is charged to your Vectros account like any other delete. Requires the user's own scoped token, a fresh ID token proving they just signed in, and account deletion turned on for this app (`allowSelfErasure` on the app context). Refused with 403 (`errorCode` says why) unless the request uses the signed-in user's own scoped token. The account owner cannot use it.
 </dd>
 </dl>
 </dd>
@@ -7433,7 +7894,7 @@ await client.folders.updateFolder({
 <dl>
 <dd>
 
-Permanently deletes a folder. The folder must be empty — it must contain no documents, no records, and no sub-folders — and must not be protected. Your context's root folder is protected and cannot be deleted. Requires the `folders:d` scope.
+Permanently deletes a folder. The folder must be empty — it must contain no documents, no records, and no sub-folders — and must not be protected. Your context's root folder is protected and cannot be deleted. Requires the `folders:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>
@@ -7630,7 +8091,7 @@ await client.folders.getFolderVersions({
 <dl>
 <dd>
 
-Returns the whole platform model catalog, whatever your plan: `availableOn` names each model's plan tiers. Each entry also carries the context window and the credit rates per 1K input and output tokens: `regionPricing.base` for global-region requests, `regionPricing.us` for default requests, `longContext` for prompts over its threshold, and `cachePricing` for prompt-cache tokens on a model that has cache prices. A model reached through a `providerAlias` is not listed. Use this to populate model pickers and to validate a request before calling `/v1/chat`, `/v1/rag`, or `/v1/documents/{id}/ask`.
+Returns every model that at least one plan includes, whatever your plan: `availableOn` names each model's plan tiers. Each entry also carries the context window and the credit rates per 1K input and output tokens: `regionPricing.base` for global-region requests, `regionPricing.us` for default requests, `longContext` for prompts over its threshold, and `cachePricing` for prompt-cache tokens on a model that has cache prices. A model reached through a `providerAlias` is not listed. Use this to populate model pickers and to validate a request before calling `/v1/chat`, `/v1/rag`, or `/v1/documents/{id}/ask`.
 </dd>
 </dl>
 </dd>
@@ -8024,7 +8485,7 @@ await client.records.batchLookupRecords();
 
 Writes up to 50 records per request in `best_effort` mode and up to 50 with `atomicity: all_or_nothing`, in a single request. Each item in `items` has exactly the same shape, and goes through exactly the same validation, authorization and idempotency rules, as the body of a single `POST /v1/records` — including schema validation, `externalId` idempotency, unique-field enforcement, and the `records:c:<type>` scope check, which is applied per item against that item's own record type. A batch is not a way to write a type your credential could not write one at a time.
 
-`atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of underlying storage rows rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more row per record: up to 49 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
+`atomicity` selects how the batch commits. `best_effort` (the default) writes each item independently: some can succeed while others fail, and each item's own outcome is reported. When the request runs out of time, the items it did not start report `not_attempted`: nothing was written or charged for them, so send them again. `all_or_nothing` commits every item in one transaction — if any item fails, no record is created or updated at all, and every item that was itself fine reports `not_committed` while the ones that failed report why. Because the transaction is bounded by the number of stored entries rather than by the number of records, a large `all_or_nothing` batch can be refused as too large to commit atomically even when it is within the item limit; the error says so, and nothing is written when it happens. Each `externalId` and each value of a `unique` lookup field counts as one more entry per record: up to 48 records that each carry an `externalId` fit in one `all_or_nothing` batch, and about 32 when each also carries one `unique` value.
 
 Within one `all_or_nothing` batch a unique value cannot move from one record to another: an item that takes an `externalId` or `unique` value another item in the same batch releases is refused with the whole batch. Send the two writes in separate requests.
 
@@ -8490,6 +8951,77 @@ await client.records.patchRecord({
 </dl>
 </details>
 
+<details><summary><code>client.records.<a href="/src/api/resources/records/client/Client.ts">deleteRecordIf</a>({ ...params }) -> Vectros.RecordDeleteIfResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Deletes a record only if every condition in `where` holds for the values it holds at the moment it is deleted: use it to discard a draft nobody has submitted, or to clean up a claim that has not been renewed, when another request may be changing the record at the same time. If a condition does not hold, nothing is deleted and the request is refused with `DELETE_IF_CONDITION_NOT_MET`; do not repeat it unchanged, read the record. A change to a field you do not test does not refuse it. Apart from the conditions it deletes as `DELETE /v1/records/{id}` does, with the same version-history entry and delete triggers, except that a record another request deletes first, while this one runs, is `404`. A string, number, boolean, date, instant, enum or reference field can be tested unless it is sensitive (otherwise `400` `DELETE_IF_FIELD_NOT_ELIGIBLE`). When the record's payload is stored externally (see `payloadExternalized` on the record), only fields declared `inline: true` can be tested; any other is `400` `DELETE_IF_PAYLOAD_EXTERNALIZED`. Send an `Idempotency-Key` to make a retry safe. Requires both the `records:d:<type>` and the `records:r:<type>` scope, because the answer tells you something about the values you test, with ownership checked as for deleting and reading the record. Charged as a record delete.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.records.deleteRecordIf({
+    idempotencyKey: "discard-draft-8412",
+    id: "id",
+    where: {
+        "status": {
+            "eq": "draft"
+        }
+    }
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.RecordDeleteIfRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `RecordsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.records.<a href="/src/api/resources/records/client/Client.ts">aggregateRecords</a>({ ...params }) -> Vectros.RecordAggregateResponse</code></summary>
 <dl>
 <dd>
@@ -8911,7 +9443,7 @@ await client.records.getRecordTombstone({
 <dl>
 <dd>
 
-Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values.
+Returns the audit trail of past versions for a record, as a paginated `{data, nextCursor}` page. This is available only when the record type's schema has audit history enabled (the default); if it is disabled, the endpoint returns 409. Requires the `records:r:<type>` scope. History follows the item: a caller who can read the item now reads all of its history, including entries recorded while it had a different owner, different scopes or, for a document, a different type. One exception: a credential that may update the item and has no reveal scope is not shown entries that changed only sensitive values. A page can hold fewer entries than usual, or none, while `nextCursor` is set. Keep paging until `nextCursor` is null.
 </dd>
 </dl>
 </dd>
@@ -9084,6 +9616,85 @@ await client.records.restoreRecordVersion({
 <dd>
 
 **request:** `Vectros.RestoreRecordVersionRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `RecordsClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
+<details><summary><code>client.records.<a href="/src/api/resources/records/client/Client.ts">setRecordIf</a>({ ...params }) -> Vectros.RecordSetIfResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Sets one or more fields of a record only if every condition in `where` holds, as a single database operation. The conditions are checked against the values the record holds at that moment. When the change itself makes a condition false, only one of several racing requests succeeds: use it to claim a job, move a record from one status to the next, or take a lease. Unlike an update with `expectedVersion`, a change to an unrelated field does not refuse it. If a condition does not hold, nothing changes and the request is refused with `SET_IF_CONDITION_NOT_MET`; do not repeat it unchanged, read the record. New values are validated as an update validates them. The record's `version` and update time change as for any update, and it records a version-history entry and fires the type's update triggers. A field can be set when it is a string, number, boolean, date, instant or enum that is not sensitive, not listed in the `fields` of the type's public view, not that view's `publishWhen` field, not an address source of a `geo` field and not the field that names the person of a membership; a searchable or filterable field only on a record whose `indexMode` is `NONE`; a lookup field, or a lookup's `sortBy`, unless the lookup is `unique`, `rangeEnabled` or beyond the type's fast-lookup budget (an `allowOverflow` or composite lookup) (otherwise `400` `SET_IF_FIELD_NOT_ELIGIBLE`). Any of those types, and a reference (`eq`, `in` and `exists`), can be tested in `where` unless it is sensitive. When the record's payload is stored externally (see `payloadExternalized` on the record), only fields declared `inline: true` can be set or tested; any other is `400` `SET_IF_PAYLOAD_EXTERNALIZED`. Send an `Idempotency-Key` to make a retry safe. Requires both the `records:u:<type>` and the `records:r:<type>` scope, because the answer tells you something about the values you test, with ownership checked as for updating and reading the record. Charged as a record update.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.records.setRecordIf({
+    idempotencyKey: "claim-8412",
+    id: "id",
+    set: {
+        "status": "claimed",
+        "claimedBy": "worker-7"
+    },
+    where: {
+        "status": {
+            "eq": "ready"
+        },
+        "leaseUntil": {
+            "lt": {},
+            "orAbsent": true
+        }
+    }
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.RecordSetIfRequest` 
     
 </dd>
 </dl>
@@ -9532,7 +10143,7 @@ await client.schemas.getBackfill({
 <dl>
 <dd>
 
-Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. Each record changed is charged once (see Pricing), within your monthly credit limit. Checking records is free today; a later release may charge for it. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
+Applies a schema's lookup and search settings to records that already exist, in the background. Changing a schema does not do this on its own: until you run a backfill, a new lookup or searchable field reaches an older record only when that record is next written, and a new search mode reaches an existing record only when that record is next written. Use `dryRun` first to see how many records would change and what it would cost. A backfill and a dry run are charged for the records they check, and each record a backfill changes is charged once (see Pricing), within your monthly credit limit. A backfill starts about 90 seconds after the request, when the schema's latest change is in use everywhere; a dry run starts at once. A backfill covers records only; typed documents are not changed. If a run with the same options is already in progress, that one is returned. Requires the `schemas:u` scope.
 </dd>
 </dl>
 </dd>
@@ -9597,7 +10208,7 @@ await client.schemas.backfill({
 <dl>
 <dd>
 
-Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Run a new backfill to continue: records already done are not changed again. Requires the `schemas:u` scope.
+Stops the backfill or dry run in progress. Records already changed stay changed and stay charged; the rest are left as they were. Records already checked stay charged. Run a new backfill to continue: it checks every record again, and records already done are not changed again. Requires the `schemas:u` scope.
 </dd>
 </dl>
 </dd>
@@ -9727,7 +10338,7 @@ await client.schemas.getSchemaRepublish({
 <dl>
 <dd>
 
-For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes, so you need this only to repair copies. Each copy written is billed as a record write. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
+For a schema whose `publicView` is in `projection` mode: rewrites every record's public copy from the record as it is now, in the background. A republish also starts on its own whenever the public view changes or a variant (`basedOn`) gains or loses one of the view's `fields`, so you need this only to repair copies. Each copy written is billed as a record write. A republish may also write a published record itself, once, when its payload is in secondary storage (`payloadExternalized` is true) and it was last written before the view listed one of its `fields`. A list or lookup then returns the view's `fields` for that record. That write raises the record's `version` by one and is not billed. A record that is not published is usually left as it is. If a published record's public fields are too large for its public copy (at most 256 KB), or do not fit in the record's primary storage beside its other inline fields (lookup, filterable and `inline: true` fields), the record is not public until you save it with fields that fit. The republish counts it in `oversize`. If one is already running for the current public view and making progress, that one is returned. Requires the `schemas:u` scope.
 </dd>
 </dl>
 </dd>
@@ -9858,13 +10469,13 @@ await client.schemas.getSchemaVersions({
 <dl>
 <dd>
 
-Runs a script you previously pushed to `POST /v1/scripts`, under your own credential, and returns what it returned. Every write the script makes is buffered and committed as ONE transaction after the script finishes: either all of them land or none do, and the response is sent only after they have committed — so everything in `result` is committed state or the script's own computation over it. On any failure the body is the standard error envelope and, except for `EXECUTION_OUTCOME_UNKNOWN`, nothing the script staged is committed: its rows are written only when the transaction commits, and a document body or a large payload is DECIDED at that point and WRITTEN to storage only after the commit, so an aborted execution leaves nothing behind. The one residual sits after a successful commit, outside this response: if storing a body fails then, the row exists and the body may not — so a `200` guarantees the rows, and a document's text should be read before it is relied on. Because the writes are one transaction, an entity's `externalId` cannot be freed (by a delete or by changing it) and given to another entity in the same run; the run fails with a `400` saying so. Free it in one run and reuse it in the next.
+Runs a script you previously pushed to `POST /v1/scripts`, under your own credential, and returns what it returned. Every write the script makes is buffered and committed as ONE transaction after the script finishes: either all of them land or none do, and the response is sent only after they have committed — so everything in `result` is committed state or the script's own computation over it. On any failure the body is the standard error envelope and, except for `EXECUTION_OUTCOME_UNKNOWN`, nothing the script staged is committed. A document's text is stored before the commit, so a `200` also means that the text of every document the script wrote is stored. If a text cannot be stored, the execution fails with a `500` (`errorCode` `INTERNAL_ERROR`) and nothing is committed; you can send it again, also with the same `Idempotency-Key`. Because the writes are one transaction, an entity's `externalId` cannot be freed (by a delete or by changing it) and given to another entity in the same run; the run fails with a `400` saying so. Free it in one run and reuse it in the next.
 
 **Permission.** Requires the `scripts:x` scope — the permission to *execute* — separate from the `scripts:c` permission to push scripts. Bare `scripts:x` grants every script in the context; `scripts:x:<name>` grants exactly that script name, every version of it. Execution discloses no source, so `scripts:r` is not needed. Inside the script, every read and write is enforced by your credential's data scopes exactly as the equivalent REST call would be — `scripts:x` alone can read and write nothing.
 
 **Input.** Your script sees `input.event` (the literal `"execute"`), `input.userId` (your credential's user id, or null), and `input.params` (the `input` object you sent, verbatim). That is the same `input` grammar a trigger rule uses, so one script can serve both by branching on `input.event`. When the script version declares an `inputSchema`, your `input` is checked against it before anything runs (a `400` naming every problem, the same words a script tool's call gets) and an optional member sent as null is removed; a version without one gets `params` unvalidated, and a script that needs a shape checks for it and throws. The script's `declaredInputContract` is documentation for readers and is not enforced.
 
-**Budget.** Seconds of useful work: the script has up to 25 s of wall clock and a bounded number of statements and host calls; a runaway script is stopped early with `RESOURCE_LIMIT_EXCEEDED`. The transaction is bounded by the number of underlying storage rows it writes — 100 rows after merging — rather than by the number of entities: creating a folder costs 4 rows; creating a plain text document or a record costs 1 row plus one per range-indexed lookup field and per lookup past the first 7 (`allowOverflow`), plus one for an `externalId` and one per value of a `unique` lookup field. So "create a folder and file N documents" holds up to 96 plain documents, 48 with one range field, 32 with two, and 48 plain documents that each carry an `externalId`; if a script exceeds the limit the error says so (`WRITE_BUFFER_CAP_EXCEEDED`, with `total` and `limit`) and nothing is committed. This request takes the write-path limits (burst, credit ceiling, principal quota) once, before the script runs — there is no free-read allowance here, so an account over its credit ceiling is refused even for a read-only script. Reads the script performs are metered as reads, writes as writes, and execution time beyond what those operations include is charged as script execution time (see `GET /v1/usage`).
+**Budget.** Seconds of useful work: the script has up to 25 s of wall clock and a bounded number of statements and host calls; a runaway script is stopped early with `RESOURCE_LIMIT_EXCEEDED`. The transaction is bounded by the number of stored entries it writes — 100 entries after merging — rather than by the number of entities: creating a folder costs 4 entries; creating a plain text document or a record costs 1 entry plus one per range-indexed lookup field and per lookup past the first 7 (`allowOverflow`), plus one for an `externalId` and one per value of a `unique` lookup field. So "create a folder and file N documents" holds about 92 plain documents, 46 with one range field, 30 with two, and 46 plain documents that each carry an `externalId`; deleting a record or document costs 3 entries (2 if it keeps no history) plus the same extras, a folder 6; each `records.check` counts as 1 entry; if a script exceeds the limit the error says so (`WRITE_BUFFER_CAP_EXCEEDED`, with `total` and `limit`) and nothing is committed. This request takes the write-path limits (burst, credit ceiling, principal quota) once, before the script runs — there is no free-read allowance here, so an account over its credit ceiling is refused even for a read-only script. Reads the script performs are metered as reads, writes as writes, and execution time beyond what those operations include is charged as script execution time (see `GET /v1/usage`).
 
 **Reads inside the script.** A `get` sees the script's own staged writes. A list, query or lookup never shows a row the script has deleted, shows a row it re-saved with the updated content, and does not show a row it created — you hold that row's id from `create()`. A `get`, list, query or lookup can trail a write another request just committed by a moment, unless it is a `records.get(id, { consistent: true })`; an `update` reads the item it changes with a consistent read (or this execution's own pending write to it).
 
@@ -10203,7 +10814,7 @@ await client.scripts.updateScript({
 <dl>
 <dd>
 
-Permanently deletes one script version by ID. Deleting one version does not affect any other version of the same name. Requires the `scripts:d` scope. Refused with 409 if a live trigger rule still references this version — either directly (a pinned `scriptRef`), or via `"latest"` when this IS the newest version of its name. Delete or re-point those rules first. Also refused with a retryable 409, deleting nothing, when it cannot be told yet whether this is the newest version (for example just after several of this name's newest versions were deleted, or while its first version is gone and the listing has not caught up) and a `"latest"` rule depends on the script: try again shortly.
+Permanently deletes one script version by ID. Deleting one version does not affect any other version of the same name. Requires the `scripts:d` scope. Refused with 409 if a live trigger rule still references this version — either directly (a pinned `scriptRef`), or via `"latest"` when this IS the newest version of its name. Delete or re-point those rules first. Refused with 409 too while a migration is running this version: stop it first. Also refused with a retryable 409, deleting nothing, when it cannot be told yet whether this is the newest version (for example just after several of this name's newest versions were deleted, or while its first version is gone and the listing has not caught up) and a `"latest"` rule depends on the script: try again shortly.
 </dd>
 </dl>
 </dd>
@@ -10398,7 +11009,7 @@ await client.search.content();
 <dl>
 <dd>
 
-Returns one public record of an app context, anonymously, by its public identifier. Send a publishable app key as the `k` query parameter; no other credential is accepted. Only the record's public fields are returned. A record that does not exist, is not published, or belongs to another app context returns the same 404.
+Returns one public record of an app context, anonymously, by its public identifier. Send a publishable app key as the `k` query parameter. A key that requires tokens also needs a signed token in the `X-Vectros-Public-Token` header. No other credential is accepted. Only the record's public fields are returned. A record that does not exist, is not published, or belongs to another app context returns the same 404.
 </dd>
 </dl>
 </dd>
@@ -10465,7 +11076,7 @@ await client.public.getPublicRecord({
 <dl>
 <dd>
 
-Lists the public records of a type, anonymously, by one lookup field: send the field's name as a query parameter and the value to list by as its value (for example `city=Lisbon`). The field must be a lookup field the type declares; its name is not a fixed parameter of this operation. Parameters added in later releases will have names that start with `vectros`, which a new field cannot have. For a type published by a field's value, list by that field and a published value. A type published as a projection can also be listed by another lookup field it publishes, and lists only its published records; a field it does not publish returns the same 404 as a type with no public records. Send a publishable app key as the `k` query parameter. A page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `cursor`, until it is null. On a `projection` type listed by a lookup field, a page can come back shorter than `limit` only because of a record that is no longer public, never because of one that was not published.
+Lists the public records of a type, anonymously, by one lookup field: send the field's name as a query parameter and the value to list by as its value (for example `city=Lisbon`). The field must be a lookup field the type declares; its name is not a fixed parameter of this operation. Parameters added in later releases will have names that start with `vectros`, which a new field cannot have. For a type published by a field's value, list by that field and a published value. A type published as a projection can also be listed by another lookup field it publishes, and lists only its published records; a field it does not publish returns the same 404 as a type with no public records. Send a publishable app key as the `k` query parameter. A key that requires tokens also needs a signed token in the `X-Vectros-Public-Token` header. A page can be shorter than `limit` while `nextCursor` is not null: keep paging, passing `nextCursor` as `cursor`, until it is null. On a `projection` type listed by a lookup field, a page can come back shorter than `limit` only because of a record that is no longer public, never because of one that was not published. With a key that requires tokens, a page can also be shorter when the token's filters leave out most of the records read for it: one request reads at most 200 records.
 </dd>
 </dl>
 </dd>
@@ -10531,7 +11142,7 @@ await client.public.listPublicRecords({
 <dl>
 <dd>
 
-Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter; no other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming or `stemming=false`; a `hybrid` search matches them as written unless `stemming=true`. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). For a bound that leaves its own value out, send `filter.<field>.gt` in place of `.from` or `filter.<field>.lt` in place of `.to`, in the same spelling (for example `filter.price.gt=10&filter.price.lt=20`); on a `date` field `.gt` starts the day after its day and `.lt` ends the day before. A field takes one lower and one upper bound, and a range with no value between its bounds is refused. A filterable `string` or `enum` field takes a range too, in `text` search only (`mode=text`, or left out on a type whose first offered mode is `text`; refused in `semantic` and `hybrid` search): its values are compared character by character, by Unicode code point, so upper case comes before lower case (for example `filter.postcode.from=LS1&filter.postcode.lt=LS3`). A string-range bound is 1 to 128 characters and may contain letters and digits of any alphabet, `_`, `.` and `-` (not first), and is not `AND`, `OR`, `NOT` or `TO` (`to` in any case); a value with spaces or other characters cannot be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4 address (`10.0.0.1`) or `true`/`false`, since a string range compares text only. Bounds are compared in their composed Unicode form (NFC). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 25 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). To leave out the records with a value, send `filter.<field>.ne` with one value, written as for `filter.<field>` (a number in the shortest form a range bound takes), on a filterable string, enum, number, instant or boolean field (for example `filter.city.ne=Leeds`); to leave out the records with any of several values, send `filter.<field>.nin`, written as `filter.<field>.in` is, on a filterable string, enum, number or instant field (for example `filter.city.nin=Leeds,York`); one value may be sent either way. A record with no value for the field is kept by both. Neither applies to a `date` field (a day is a range: use `filter.<field>.from` and `filter.<field>.to`) or an `array` field. At most five fields can have a range, a set or an exclusion, and a field takes only one of `filter.<field>`, a range, `.in`, `.ne` or `.nin`, except a range with `.ne` (for example `filter.price.from=10&filter.price.to=20&filter.price.ne=15`). A search sends at most 100 filter values in all: each exact filter, range bound and `.ne` counts as one, and so does each value of a `.in` or `.nin` set. In a `semantic` or `hybrid` search fewer may fit, because some filters take more than one condition there (a `400` says so); none of them except `filter.<field>` applies to the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: page with `offset` while `hasMore` is true. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. If its page is flagged `incompleteResults` and has no results, it is not billed. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. A page flagged `incompleteResults` that has no results, or that a search limit cut short, is not cached. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. A flagged page with no results is not billed. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. To also keep the records that have no location, send `unlocated=include` with a `q`: they keep their place in the usual order and carry no `distanceMeters`. The centre is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
+Searches the public records of one type, anonymously. Send a publishable app key as the `k` query parameter. A key that requires tokens also needs a signed token in the `X-Vectros-Public-Token` header. No other credential is accepted. The type must offer public search in the requested `mode`, and only published records are returned, with their public fields only. A `q` matches any of its words by default; to match every word or the words as a phrase, send `textMode=and` or `textMode=phrase`. Common English words such as `and` and `the` are left out of an `or` or `and` match unless `stopwords=none`. In a `text` search the words also match other forms (`invoice` finds `invoices`, `cafe` finds `café`) unless the type indexes without stemming or `stemming=false`; a `hybrid` search matches them as written unless `stemming=true`. To filter by a field the type marks filterable, send it as `filter.<field>` (for example `filter.city=Lisbon`), once per field, with a value of at most 128 characters; on a `date` field the value is a calendar day `YYYY-MM-DD` in UTC and matches that whole day. On an `instant` field the value is a moment in UTC to the millisecond, `YYYY-MM-DDTHH:MM:SS.sssZ` (for example `2026-11-20T09:30:00.000Z`), and matches that exact moment. On an `array` field an exact filter matches a record when any element matches, an element of a `date` array as a calendar day; a set matches the same way on an array of `string`, `number` or `instant` elements; a range on an `array` field is refused. To filter a filterable `number`, `date` or `instant` field by a range, send `filter.<field>.from` and/or `filter.<field>.to` instead (both inclusive; either alone is open on the other side): a number as a plain decimal in its shortest form (no leading or trailing zero, no plus sign, no `-0`, no exponent), at most 15 digits before and after the point (for example `filter.price.from=10&filter.price.to=20.5`), a date as a calendar day `YYYY-MM-DD` in UTC (for example `filter.day.from=2026-01-01&filter.day.to=2026-01-31`, which includes the whole of January 31), an instant as a moment in that one spelling (for example `filter.startsAt.from=2026-11-20T00:00:00.000Z&filter.startsAt.to=2026-11-20T23:59:59.999Z`, which matches the whole of 20 November: both bounds are inclusive, and a moment cannot be finer than a millisecond). For a bound that leaves its own value out, send `filter.<field>.gt` in place of `.from` or `filter.<field>.lt` in place of `.to`, in the same spelling (for example `filter.price.gt=10&filter.price.lt=20`); on a `date` field `.gt` starts the day after its day and `.lt` ends the day before. A field takes one lower and one upper bound, and a range with no value between its bounds is refused. A filterable `string` or `enum` field takes a range too, in `text` search only (`mode=text`, or left out on a type whose first offered mode is `text`; refused in `semantic` and `hybrid` search): its values are compared character by character, by Unicode code point, so upper case comes before lower case (for example `filter.postcode.from=LS1&filter.postcode.lt=LS3`). A string-range bound is 1 to 128 characters and may contain letters and digits of any alphabet, `_`, `.` and `-` (not first), and is not `AND`, `OR`, `NOT` or `TO` (`to` in any case); a value with spaces or other characters cannot be used as a bound, and nor can one that reads as a number (`10000`, a zero-padded code such as `02134`, `1e5`, `inf`, `infinity` or `nan` in any case), a date (`YYYY-MM-DD`), an IPv4 address (`10.0.0.1`) or `true`/`false`, since a string range compares text only. Bounds are compared in their composed Unicode form (NFC). To match any of several values of a filterable string, enum, number or instant field, send `filter.<field>.in` with 1 to 25 comma-separated values, each at most 128 characters and without a comma, unique and in ascending order (by value when every value is a plain decimal in that shortest form, otherwise in character-code order: `9,010` is in character order, so it is sent `010,9`; for example `filter.city.in=Leeds,York` or `filter.zip.in=9,10`). To leave out the records with a value, send `filter.<field>.ne` with one value, written as for `filter.<field>` (a number in the shortest form a range bound takes), on a filterable string, enum, number, instant or boolean field (for example `filter.city.ne=Leeds`); to leave out the records with any of several values, send `filter.<field>.nin`, written as `filter.<field>.in` is, on a filterable string, enum, number or instant field (for example `filter.city.nin=Leeds,York`); one value may be sent either way. A record with no value for the field is kept by both. Neither applies to a `date` field (a day is a range: use `filter.<field>.from` and `filter.<field>.to`) or an `array` field. At most five fields can have a range, a set or an exclusion, and a field takes only one of `filter.<field>`, a range, `.in`, `.ne` or `.nin`, except a range with `.ne` (for example `filter.price.from=10&filter.price.to=20&filter.price.ne=15`). A search sends at most 100 filter values in all: each exact filter, range bound and `.ne` counts as one, and so does each value of a `.in` or `.nin` set. In a `semantic` or `hybrid` search fewer may fit, because some filters take more than one condition there (a `400` says so); none of them except `filter.<field>` applies to the field a `record`-mode public view publishes by (`publishWhen.field`). There is no total count: while `hasMore` is true, get the next page by adding the number of results you received to `offset` (at most 200). Stop when `hasMore` is false or a page has no results. Any search can carry `incompleteResults: true`: some matches may be missing from the page. A flagged page that has no results is not billed. A search over many large inline payloads can also use reads and extra tokens; see the pricing guide. To list the records that match your filters without searching for text, leave out `q` and send at least one filter or a `publishedAfter`/`publishedBefore` bound. While at most 2,000 index entries match, the results come in a fixed order, the same on every page. If more match, or a search limit stops it, the page carries `incompleteResults: true`. It is billed as one text search and uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. `mode` must be left out or be `text`, and the type must offer `text`. Search, with or without `q`, reaches at most the first 240 results of a request; to read every published record of a type, use its public list (by a lookup field; on a type that publishes by a field, by that field, once per published value), which pages with a cursor. To put the results in the order of a field, send `sortBy` with the id of a filterable `number`, `date` or `instant` field of the type, one of the fields its public view publishes, and optionally `order`: `asc` (the default) or `desc`. Records without a value for the field come last in either direction. With no `q`, records with the same value come in the same order on every page. With a `q`, they are ordered by relevance. For example, `filter.startsAt.from=2026-11-20T09:00:00.000Z&sortBy=startsAt` lists the records that start from that moment, soonest first. `q` is optional with `sortBy`. With `sortBy`, `mode` must be left out or be `text`, and the type must offer `text`. An ordered search is billed as one text search. It uses 12 tokens of the key's rate limit, plus 1 for each 40 of `offset`. It puts at most 2,000 matching index entries in order. With a `q`, these are the most relevant. If more match, or a search limit stops it, the page carries `incompleteResults: true`. Records that belong on the page may then be missing. `sortBy` cannot be sent with `near.lat`, `near.lon` and `near.radius`. In JavaScript, `new Date().toISOString()` gives a moment in this spelling, and `new Date('2026-11-20T00:00:00.000Z').toISOString()` is the first moment of 20 November UTC; the last is `2026-11-20T23:59:59.999Z`. If the type sets `publicView.cacheSeconds` above 0, the edge cache keeps the answer to an identical search for up to that long. An answer to a key that requires tokens is never cached. A page flagged `incompleteResults` is cached only if it has results and is flagged because more than 2,000 index entries match. A bound that changes on every request, such as the current millisecond, makes every search different, so it never hits the cache. Round such a bound, for example to the start of the hour. To search near a place, send `near.lat`, `near.lon` and `near.radius` together, on a type that publishes one location field: with no `q`, the type's published records within the radius are returned nearest first. It is billed as one text search. The type must offer `text`. With a `q`, the radius filters the results, which keep their usual order. Each result then carries `distanceMeters`. To also keep the records that have no location, send `unlocated=include` with a `q`: they keep their place in the usual order and carry no `distanceMeters`. The center is rounded to 3 decimal places (about 110 m) and the radius up to the next of 1, 2, 5, 10, 25, 50, 100 or 200 km. Location search is not available on the Free plan, and needs the Geocoding waiver, signed for the tenant by an owner of the account in the developer portal.
 </dd>
 </dl>
 </dd>
@@ -10667,6 +11278,79 @@ await client.triggers.listTriggerFailures({
 </dl>
 </details>
 
+<details><summary><code>client.triggers.<a href="/src/api/resources/triggers/client/Client.ts">rerunTriggerFailure</a>({ ...params }) -> Vectros.TriggerFailureResponse</code></summary>
+<dl>
+<dd>
+
+#### 📝 Description
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+Starts one failed run of a `CREATE` rule again, once its cause is fixed. The script gets the record as it is now, with the rule, the script version and the permissions that are in force now. The answer comes before the run: if the run succeeds, the failure entry is removed; if it fails, the entry shows the new reason and `rerunRequestedAt` is gone. If by then the rule no longer fires on `CREATE` for this type, the record is gone or triggers are turned off, nothing runs: `rerunRequestedAt` is gone and the old reason stays.
+
+**A start is tried once.** The platform does not wait at a rate or concurrency limit and does not retry a failure; start it again yourself. If the platform itself is interrupted during the run, the script can run twice.
+
+**A call the first run already made can be made again.** It carries the same `Idempotency-Key` while its destination, method, path, query, body and position among the run's calls are unchanged. After an `INTERNAL_ERROR`, first check whether the first run's writes are there.
+
+Costs 0.06 credits for each accepted request, plus the run at the usual price.
+
+Requires the `triggers:u` scope, and permissions that cover the rule's own.
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### 🔌 Usage
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+```typescript
+await client.triggers.rerunTriggerFailure({
+    id: "9f3c1e7b2a5d8460c1e9a7b4d20f8365e4a1c9d2b7f03a4e586c9e2f1d0a7b3c"
+});
+
+```
+</dd>
+</dl>
+</dd>
+</dl>
+
+#### ⚙️ Parameters
+
+<dl>
+<dd>
+
+<dl>
+<dd>
+
+**request:** `Vectros.RerunTriggerFailureRequest` 
+    
+</dd>
+</dl>
+
+<dl>
+<dd>
+
+**requestOptions:** `TriggersClient.RequestOptions` 
+    
+</dd>
+</dl>
+</dd>
+</dl>
+
+
+</dd>
+</dl>
+</details>
+
 <details><summary><code>client.triggers.<a href="/src/api/resources/triggers/client/Client.ts">listTriggers</a>({ ...params }) -> Vectros.TriggerRulePage</code></summary>
 <dl>
 <dd>
@@ -10744,7 +11428,7 @@ await client.triggers.listTriggers({
 <dl>
 <dd>
 
-Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `firingSource`, `scriptRef`, `fields` and exactly one of `scopes` or `roleIds` are required when declaring a rule.
+Declares a new trigger rule, or (with `?upsert=true`) reconciles an existing one of the same name to the submitted shape. Once declared, the rule fires: a record write on the named schema, or the rule's schedule, dispatches the referenced script, which runs asynchronously under this rule's own grant. Because that grant is executed, a scoped credential may not declare a trigger whose grant exceeds its own — such a request is rejected with a `403`, and a `roleIds` entry that does not resolve in this context with a `400`. Requires the `triggers:c` scope (also `triggers:u` when `?upsert=true` matches an existing row). `name`, `scriptRef`, `fields`, exactly one of `firingSource` or `schedule`, and exactly one of `scopes` or `roleIds` are required when declaring a rule.
 </dd>
 </dl>
 </dd>
@@ -10944,7 +11628,7 @@ await client.triggers.updateTrigger({
 <dl>
 <dd>
 
-Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope.
+Permanently deletes one trigger rule by ID. Requires the `triggers:d` scope: without it, or when another rule refuses the delete, the answer is a `403` and nothing is deleted.
 </dd>
 </dl>
 </dd>

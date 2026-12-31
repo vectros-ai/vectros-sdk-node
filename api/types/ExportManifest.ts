@@ -28,7 +28,7 @@ export interface ExportManifest {
     complete?: boolean | undefined;
     /** True when an independent check accounted for every row created before the export started: each was exported, or was deleted while the export ran. Rows created in the 10 seconds before it, or later, are not checked. False when some rows could not be checked. Always false for a subject export: the independent check covers whole contexts, not one person's rows. */
     completenessVerified?: boolean | undefined;
-    /** Why the export is not complete, when it is not: `rows_withheld` (a row whose schema, or an agent version whose agent, is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows`, `walk_probe_found_unclassified_model` or, for a subject export, `subject_removed` (the person was erased or deleted before the export finished). `manifest.json` has the details. */
+    /** Why the export is not complete, when it is not: `rows_withheld` (a row that could not be read, a row whose schema is unavailable, or an agent version whose agent is unavailable), `payloads_not_hydrated`, `files_unreadable`, `walk_probe_found_missed_rows`, `walk_probe_found_unclassified_model` or, for a subject export, `subject_removed` (the person was erased or deleted before the export finished). `manifest.json` has the details. */
     incompleteReasons?: string[] | undefined;
     /** Whether sensitive field values were exported in full (true) or masked (false). */
     revealSensitive?: boolean | undefined;
@@ -38,7 +38,7 @@ export interface ExportManifest {
     readFinishedAt?: string | undefined;
     /** Total number of uploaded files included. */
     totalFiles?: number | undefined;
-    /** How many exported records and documents have a payload stored outside the table (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge. */
+    /** How many exported records and documents have a payload in secondary storage (storage profile `LARGE_PAYLOAD`, or a `STANDARD` payload of 4 KB or more). Each counts as at least 8,000 bytes in the export's charge. */
     externalizedPayloads?: number | undefined;
     /** For a subject export only: how many of the person's records, documents, folders and references were left out because their schema, or for untyped documents and folders their app context, is excluded from person-level exports. `manifest.json` names each schema with its count. 0 when the request set `includeExcludedFromPersonExport`. */
     rowsExcludedFromPersonExport?: number | undefined;

@@ -6,7 +6,7 @@
 export interface AgentLimits {
     /** The most model calls in one run, 1-25. Defaults to 10. */
     maxSteps?: number | undefined;
-    /** The most output tokens of one model call's answer, 16-8192. Defaults to 2048. On a model that reasons, the call's limit is this number plus an allowance for reasoning, and reasoning counts against that same limit, so a long reasoning can leave less than this number for the answer. A reply cut off at the limit is continued in a further model call, which counts toward `maxSteps`, a limited number of times per run; after that the run ends with `OUTPUT_LIMIT_REACHED`. */
+    /** The most output tokens of one model call's answer, 16-8192. Defaults to 2048. On a platform model that reasons, the call's limit is this number plus an allowance for reasoning, and reasoning counts against that same limit, so a long reasoning can leave less than this number for the answer. A reply cut off at the limit is continued in a further model call, which counts toward `maxSteps`, a limited number of times per run; after that the run ends with `OUTPUT_LIMIT_REACHED`. With `providerAlias`, your provider is sent this number as it is. */
     maxTokensPerCall?: number | undefined;
     /** The most tool calls in one run, 0-50. Defaults to 20; at least 1 when tools are listed. */
     maxToolCalls?: number | undefined;

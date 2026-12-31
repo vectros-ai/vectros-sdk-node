@@ -8,6 +8,7 @@ import { DocumentsClient } from "./api/resources/documents/client/Client.js";
 import { FoldersClient } from "./api/resources/folders/client/Client.js";
 import { IdentityClient } from "./api/resources/identity/client/Client.js";
 import { InferenceClient } from "./api/resources/inference/client/Client.js";
+import { MigrationsClient } from "./api/resources/migrations/client/Client.js";
 import { PublicClient } from "./api/resources/public/client/Client.js";
 import { RecordsClient } from "./api/resources/records/client/Client.js";
 import { SchemasClient } from "./api/resources/schemas/client/Client.js";
@@ -27,6 +28,7 @@ export declare namespace VectrosClient {
 export class VectrosClient {
     protected readonly _options: NormalizedClientOptionsWithAuth<VectrosClient.Options>;
     protected _auth: AuthClient | undefined;
+    protected _migrations: MigrationsClient | undefined;
     protected _agents: AgentsClient | undefined;
     protected _connectors: ConnectorsClient | undefined;
     protected _documents: DocumentsClient | undefined;
@@ -47,6 +49,10 @@ export class VectrosClient {
 
     public get auth(): AuthClient {
         return (this._auth ??= new AuthClient(this._options));
+    }
+
+    public get migrations(): MigrationsClient {
+        return (this._migrations ??= new MigrationsClient(this._options));
     }
 
     public get agents(): AgentsClient {

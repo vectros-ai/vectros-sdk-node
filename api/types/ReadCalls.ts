@@ -4,7 +4,7 @@
  * Per-call read metering
  */
 export interface ReadCalls {
-    /** Read (GET) calls this period */
+    /** Read calls this period, including the extra reads of searches over large inline payloads */
     used?: number | undefined;
     /** Included free read calls for your plan this period. Null means unlimited. */
     freeAllowance?: (number | null) | undefined;

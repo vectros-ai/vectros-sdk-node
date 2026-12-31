@@ -6,5 +6,6 @@ export type { DeleteConnectorRequest } from "./DeleteConnectorRequest.js";
 export type { DeleteConnectorSessionRequest } from "./DeleteConnectorSessionRequest.js";
 export type { DeleteConnectorSessionsRequest } from "./DeleteConnectorSessionsRequest.js";
 export type { GetConnectorRequest } from "./GetConnectorRequest.js";
+export type { GetConnectorSignInsRequest } from "./GetConnectorSignInsRequest.js";
 export type { ListConnectorSessionsRequest } from "./ListConnectorSessionsRequest.js";
 export type { ListConnectorsRequest } from "./ListConnectorsRequest.js";

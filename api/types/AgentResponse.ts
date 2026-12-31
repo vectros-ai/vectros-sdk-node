@@ -20,8 +20,10 @@ export interface AgentResponse {
     version?: number | undefined;
     /** Whose identity the agent's tool calls run with. */
     authority?: string | undefined;
-    /** The model the agent runs on. */
+    /** The model the agent runs on: a model catalog id or, with `providerAlias`, the provider's own model id. */
     model?: string | undefined;
+    /** The alias of the provider configuration the agent's model calls go to. Absent when the agent runs on a platform model. */
+    providerAlias?: string | undefined;
     /** The agent's system prompt. */
     system?: string | undefined;
     /** The agent's tool whitelist. */

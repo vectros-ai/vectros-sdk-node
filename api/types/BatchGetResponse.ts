@@ -8,4 +8,8 @@ import type * as Vectros from "../index.js";
 export interface BatchGetResponse {
     /** The records you can access, in no guaranteed order. Any requested id not present here was not accessible to you. */
     data?: Vectros.RecordResponse[] | undefined;
+    /** True when this answer may lack items you can read. `incompleteReasons` says why. Absent otherwise. */
+    incompleteResults?: (boolean | null) | undefined;
+    /** Why items may be missing. `memberships_limited`: you have more memberships than one request reads, so items you can read only through the others are left out. */
+    incompleteReasons?: (string[] | null) | undefined;
 }

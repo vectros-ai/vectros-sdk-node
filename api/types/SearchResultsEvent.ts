@@ -8,18 +8,22 @@ import type * as Vectros from "../index.js";
 export interface SearchResultsEvent {
     /** Backward-compatible alias of `type`. Always `search_results`. */
     event: SearchResultsEvent.Event;
-    /** The ranked results used to ground the model's answer. An empty array means nothing matched. */
+    /** The ranked results used to ground the model's answer. An empty array means that nothing matched, unless `incompleteResults` is true. */
     results: Vectros.RagSearchResult[];
-    /** The total number of matches found, which may exceed the number of `results` returned when a result limit is applied. */
+    /** The approximate number of matches, not a count of every match. It does not say whether there are more results: use `hasMore`. */
     totalResults: number;
     /** Wall-clock duration of the retrieval step, in milliseconds. */
     searchTimeMs: number;
-    /** True when one search backend was unavailable and these results came from the remaining engine only (for example, keyword search degraded to semantic-only during an outage). The grounding context may be less complete in this case. */
+    /** True when one search backend was unavailable and these results came from the remaining engine only (for example, keyword search degraded to semantic-only during an outage). The grounding context may be less complete in this case. Also true for a hybrid search with a text bound in a range filter, which only keyword search can apply. A bound on a date or instant field is not a text bound when you send `typeName`. With `requireComplete` that search is a `400`. */
     degraded?: boolean | undefined;
-    /** Which retrieval legs were unavailable: `text` (keyword) and/or `vector` (semantic). Empty when retrieval was not degraded. */
+    /** Which retrieval legs were unavailable or could not apply the filter: `text` (keyword) and/or `vector` (semantic). Empty when retrieval was not degraded. */
     degradedLegs?: string[] | undefined;
     /** True when more matching results may exist than `results` returned — raise `search.limit` (maximum 100) or narrow your filters. */
     hasMore: boolean;
+    /** True when results you can read may be missing: some possible results could not be checked against your filters and were left out, or you have more memberships than one request reads (`incompleteReasons` then says `memberships_limited`). Absent otherwise. */
+    incompleteResults?: (boolean | null) | undefined;
+    /** Why results may be missing. `memberships_limited`: you have more memberships than one request reads, so results you can read only through the others are left out. */
+    incompleteReasons?: (string[] | null) | undefined;
 }
 
 export namespace SearchResultsEvent {

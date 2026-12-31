@@ -6,10 +6,10 @@ import type * as Vectros from "../index.js";
  * A page of public search results. There is no total count.
  */
 export interface PublicSearchPage {
-    /** The matching public records, most relevant first. With `sortBy`, they come in that field's order. With filters and no `q`, they come in a fixed order. With `near.*` and no `q`, they come nearest first. A page can be shorter than `limit` while `hasMore` is true. */
+    /** The matching public records, most relevant first. With `sortBy`, they come in that field's order. With filters and no `q`, they come in a fixed order. With `near.*` and no `q`, they come nearest first. A page can hold fewer results than `limit`: use `hasMore`, not the number of results, to tell whether there is a further page. */
     data?: Vectros.PublicRecordResponse[] | undefined;
-    /** True when a further page may exist: send the same request with `offset` advanced by `limit` (at most 200). */
+    /** True when a further page may exist: add the number of results in `data` to `offset` (at most 200) and send the request again. Stop when this is false or a page is empty. */
     hasMore?: boolean | undefined;
-    /** Present and true only when the page may be incomplete. A search limit stopped the search. Or, with filters and no `q` or with `sortBy`, more than 2,000 index entries match (a long document, or a record edited moments ago, can be more than one). With `near.*`, the results are in the right order, but nearer matches may be missing: retry, or use a smaller `near.radius`. With filters or `sortBy`, the page is in order but drawn from some of the matches only: add filters to narrow it. A flagged page that has no results is not billed. */
+    /** Present and true only when the page may be incomplete; any search can carry it. A search limit stopped the search, or a matching record could not be checked and was left out. Or, with filters and no `q` or with `sortBy`, more than 2,000 index entries match (a long document, or a record edited moments ago, can be more than one). Some matches may then be missing from the page. With `near.*` and no `q`, the results are in the right order, but nearer matches may be missing: retry, or use a smaller `near.radius`. With filters and no `q`, or with `sortBy`, the page is in order but drawn from some of the matches only: add filters to narrow it. A flagged page that has no results is not billed. */
     incompleteResults?: boolean | undefined;
 }

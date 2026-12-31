@@ -16,7 +16,7 @@ export interface SelfExportResponse {
     completedAt?: string | undefined;
     /** Until when the completed export can be downloaded (ISO-8601): 24 hours after it finished. */
     availableUntil?: string | undefined;
-    /** True when some of the user's data in this app was left out of the export: data the app does not include in a person's export, or data that account deletion would keep because it also belongs to someone else. Absent until the export has completed. */
+    /** True when some of the user's data in this app was left out of the export: data the app does not include in a person's export, data that account deletion would keep because it also belongs to someone else, or data that could not be read. Absent until the export has completed. */
     someDataWithheld?: boolean | undefined;
     /** What became of the email telling the user the export is ready: `sent`, `rejected` (the mail service refused it, so it was not delivered), `uncertain`, `no_address` (the identity provider supplied no verified email), `turned_off` (the app turned the email off, for the app context or for this export), `daily_limit` (a daily limit on these emails was reached, so none was sent), `account_suspended` (the app's account was suspended, so none was sent) or `no_sender_configured`. Absent until the export has completed. */
     readyNotice?: string | undefined;

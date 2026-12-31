@@ -14,7 +14,7 @@ export interface ReadAccessLogResponse {
     subjects?: Vectros.ReadAccessSubject[] | undefined;
     /** The credential (API key / scoped token key id) that performed the read — the actor. */
     callerKeyId?: string | undefined;
-    /** What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, and a create that returned one that already existed), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject), or `aggregate` (a count or aggregate over a record type: one entry per call, naming no subject, with the record type as `resourceType` and the match, owner filter and aggregates, by field name and never by value, as `resourceId`). */
+    /** What the caller did: `read` (a single fetch, including a read of the version history of a record, document, entity, user or folder, a create that returned one that already existed, and an update whose answer shows a sensitive value unmasked), `list`, `lookup`, `search`, `rag`, or `export` (a data export that revealed sensitive values: one entry per exported context, `resourceType` `export` and the export job id as `resourceId`; a subject export's entries name the person, a tenant or context export's name no subject), or `aggregate` (a count or aggregate over a record type: one entry per call, naming no subject, with the record type as `resourceType` and the match, owner filter and aggregates, by field name and never by value, as `resourceId`). */
     action?: string | undefined;
     /** The accessed resource's type: a record schema type name, or one of `document`, `folder`, `entities`, `users` or `export`. A `search` or `rag` disclosure carries the type of the document or record it disclosed, and may be absent when that type is not known. */
     resourceType?: string | undefined;
@@ -26,9 +26,9 @@ export interface ReadAccessLogResponse {
     retainUntil?: string | undefined;
     /** Not populated: the value is null for every row. */
     recipientRef?: string | undefined;
-    /** For a disclosure into a model call that you routed to your own model provider (a `providerAlias` request): the alias of the provider configuration the call was sent through. It is recorded when the content is disclosed to the call, before the provider answers. Null for every other read. */
+    /** The alias of the configuration of your own model provider that the content was read for. Set for content added to a model call routed with `providerAlias`, and for a read made by a tool of an agent run on that provider, because the run can send what its tools return there. Recorded when the content is read, before the provider is called, so it does not confirm that the provider received it. Null for every other read. */
     destinationAlias?: string | undefined;
-    /** For a disclosure into a routed model call: the host of the endpoint address the call is sent to, as saved on the provider configuration when the call was made (host only, no path). Null for every other read. */
+    /** The host of that provider's endpoint (host only, no path). For a routed model call, as saved on the configuration when the call was made; for an agent run, as saved when the run started. Null for every other read. */
     destinationHost?: string | undefined;
     actingVia?: Vectros.ActingViaResponse | undefined;
     /** When the read occurred / the row was recorded (ISO-8601 UTC). */

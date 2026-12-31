@@ -3,10 +3,10 @@
 import type * as Vectros from "../index.js";
 
 /**
- * The platform model catalog plus the default model alias.
+ * The models that at least one plan includes, plus the default model alias.
  */
 export interface ModelsResponse {
-    /** The models in the platform catalog. */
+    /** Every model that at least one plan includes. */
     models: Vectros.ModelInfo[];
     /** Model alias used when a request omits the `model` field. It is `claude-haiku-5-5`. `claude-haiku-4-5` remains available: name it to use that model. */
     defaultModel: string;

@@ -10,23 +10,25 @@ export interface TriggerFailureResponse {
     ruleId?: string | undefined;
     /** The rule's name at the time it failed. */
     ruleName?: string | undefined;
-    /** Why the execution failed, from a fixed set of categories. `RULE_DELETED`, `RULE_RETARGETED` and `TRIGGERS_DISABLED` never appear here — those are the correct outcome of your own edit, not a failure. The categories you can see are: `INPUT_TOO_LARGE` (the rule's projected `fields` exceeded the 224 KB input limit — narrow the declaration), `PRINCIPAL_UNRESOLVED`, `GRANT_UNRESOLVED`, `SCRIPT_NOT_FOUND`, `WRITE_FROZEN`, `RATE_LIMITED`, `CREDIT_LIMIT_EXCEEDED`, `PRINCIPAL_QUOTA_EXCEEDED`, `TENANT_CONCURRENCY_LIMIT`, `TIMEOUT`, `RESOURCE_LIMIT_EXCEEDED`, `WRITE_BUFFER_CAP_EXCEEDED`, `MANIFEST_VIOLATION`, `AUTHORIZATION_DENIED`, `CONCURRENT_MODIFICATION`, `INCREMENT_CONDITION_NOT_MET` (a `records.increment` limit did not hold when the script's writes were saved; nothing was written), `SCRIPT_ERROR` and `INTERNAL_ERROR`. `CASCADE_DEPTH_EXCEEDED` is not normally seen: a write past the limit on how deep triggers can chain fires no rule and leaves no failure record. */
+    /** Why the execution failed, from a fixed set of categories. `RULE_DELETED`, `RULE_RETARGETED` and `TRIGGERS_DISABLED` never appear here — those are the correct outcome of your own edit, not a failure. The categories you can see are: `INPUT_TOO_LARGE` (the rule's projected `fields` exceeded the 224 KB input limit — narrow the declaration), `SCHEDULE_MISSED` (a scheduled run could not start within 24 hours of its time, so it was skipped), `PRINCIPAL_UNRESOLVED`, `GRANT_UNRESOLVED`, `SCRIPT_NOT_FOUND`, `WRITE_FROZEN`, `RATE_LIMITED`, `CREDIT_LIMIT_EXCEEDED`, `PRINCIPAL_QUOTA_EXCEEDED`, `TENANT_CONCURRENCY_LIMIT`, `TIMEOUT`, `RESOURCE_LIMIT_EXCEEDED`, `WRITE_BUFFER_CAP_EXCEEDED`, `MANIFEST_VIOLATION`, `AUTHORIZATION_DENIED`, `CONCURRENT_MODIFICATION`, `INCREMENT_CONDITION_NOT_MET` (a `records.increment` limit did not hold when the script's writes were saved; nothing was written), `SET_IF_CONDITION_NOT_MET` (the same for a condition of `records.setIf`), `DELETE_IF_CONDITION_NOT_MET` (the same for `records.deleteIf`), `CHECK_CONDITION_NOT_MET` (the same for `records.check`), `SCRIPT_ERROR` and `INTERNAL_ERROR`. `CASCADE_DEPTH_EXCEEDED` is not normally seen: a write past the limit on how deep triggers can chain fires no rule and leaves no failure record. */
     category?: string | undefined;
     /** Whether redelivering this firing could plausibly produce a different answer. When true, the platform retries automatically before giving up; when false, nothing changes until your script, your grant or your trigger topology does. */
     retryable?: boolean | undefined;
-    /** A safe, human-readable explanation. Contains only your own content (a script's thrown message) or public API vocabulary (verb names, scope dimensions, and the ids of records, documents or folders) — never platform internals. Absent for `INTERNAL_ERROR`, which carries a `correlationId` instead. */
+    /** A safe, human-readable explanation. Contains only your own content (a script's thrown message) or public API vocabulary (verb names, scope dimensions, and the ids of records, documents or folders) — never platform internals. Absent for `INTERNAL_ERROR`, which carries a `correlationId` instead, and for a `DELETE` trigger whose record was deleted while an erasure of its owner was running. */
     detail?: string | undefined;
     /** Present only for `INTERNAL_ERROR`. Quote it to support — it identifies this failure in the platform's own logs, where the full diagnosis lives. It is the same value as `id`. */
     correlationId?: string | undefined;
-    /** How many times this firing has been delivered and failed. The platform makes at most 3 attempts on a retryable failure, so 3 means it has given up. */
+    /** How many times this firing has been delivered and failed. The platform makes at most 3 attempts on a retryable failure, so 3 means it has given up. A run you start again counts as one more. */
     attempts?: number | undefined;
     /** The schema whose record change fired the rule. */
     schemaId?: string | undefined;
     /** The record event that fired the rule: CREATE, UPDATE or DELETE. */
     event?: string | undefined;
-    /** The record whose change fired the rule. */
+    /** The record whose change fired the rule. Absent for a `DELETE` trigger whose record was deleted while an erasure of its owner was running. */
     recordId?: string | undefined;
-    /** How deep in a chain of triggers this execution would have run. 1 means the firing record was written directly rather than by another trigger. */
+    /** The scheduled time of the run that failed, as an ISO-8601 UTC timestamp. Present only when the rule has a `schedule`; `schemaId`, `event` and `recordId` are then absent. */
+    scheduledTime?: string | undefined;
+    /** How deep in a chain of triggers this execution would have run. 1 means the firing record was written directly rather than by another trigger, or the rule runs on a schedule. */
     executionDepth?: number | undefined;
     /** How long this attempt ran, in milliseconds, before it failed. Absent when nothing ran (for example `SCRIPT_NOT_FOUND`, which is refused before the script starts). `MANIFEST_VIOLATION` and `AUTHORIZATION_DENIED` are NOT in this absent-duration set — both are chargeable execution outcomes, so durationMs is PRESENT for them, not absent. Covers only the most recent attempt — see `attempts` for how many there were. */
     durationMs?: number | undefined;
@@ -34,4 +36,8 @@ export interface TriggerFailureResponse {
     createdAt?: string | undefined;
     /** When this record was last updated — the most recent failed attempt, as an ISO-8601 UTC timestamp. */
     updatedAt?: string | undefined;
+    /** When this run was last asked to be started again, as an ISO-8601 UTC timestamp. Present while that start is waiting or running, or when it gave no result. */
+    rerunRequestedAt?: string | undefined;
+    /** Why, within the category, when it is known. For `CONCURRENT_MODIFICATION`: `WRITE_CONFLICT`, `RETRY_REQUESTED` or `CONDITION_NOT_MET`. For a refused `http.request` (`AUTHORIZATION_DENIED`): `DESTINATION_NOT_AVAILABLE`, `METHOD_NOT_ALLOWED`, `SCRIPT_NOT_APPROVED`, `ACCOUNT_SETUP_INCOMPLETE` or `DESTINATION_AUTHENTICATION_FAILED`. New values can be added. */
+    cause?: string | undefined;
 }

@@ -8,17 +8,19 @@ import type * as Vectros from "../index.js";
 export interface SearchResponse {
     /** The matched content chunks, ordered from most to least relevant. */
     results?: Vectros.SearchResult[] | undefined;
-    /** The total number of items that matched the query (the size of the matching pool). This may be larger than the number of results returned in this response, which is capped by `limit`. */
+    /** The approximate number of matches, not a count of every match: the real number can be higher or lower. It says nothing about further pages: use `hasMore`. */
     totalResults?: number | undefined;
     /** How long the search took to run, in milliseconds. */
     searchTimeMs?: number | undefined;
-    /** True when one of the two search engines was unavailable and these results came from the surviving engine only (for example, keyword search fell back to semantic-only during an outage). When true, the results may be less complete than a healthy hybrid search. Set `requireComplete` to true on your request to receive a 503 instead of partial results. */
+    /** True when one of the two search engines was unavailable and these results came from the surviving engine only (for example, keyword search fell back to semantic-only during an outage). When true, the results may be less complete than a healthy hybrid search. Set `requireComplete` to true on your request to receive a 503 instead of partial results. Also true for a hybrid search with a text bound in a range filter, which only keyword search can apply. A bound on a date or instant field is not a text bound when you send `typeName`. With `requireComplete` that search is a `400`. */
     degraded?: boolean | undefined;
-    /** Which search engines were unavailable for this response: `text` (keyword) and/or `vector` (semantic). Empty when the search was not degraded. */
+    /** Which search engines were unavailable or could not apply the filter for this response: `text` (keyword) and/or `vector` (semantic). Empty when the search was not degraded. */
     degradedLegs?: string[] | undefined;
-    /** True when more matching results are available past this page. Raise `limit` or advance `offset` (up to its max of 200) to fetch them; false also once `offset` is at its max, since no further page is reachable regardless of how many results exist. */
+    /** True when paging can return more results: add the number of results returned to `offset` (maximum 200), or raise `limit` (maximum 100). False when it cannot: no further result can be reached, or the next `offset` would be over 200. False does not mean that nothing else matches: to find more, narrow the search with `filters`. */
     hasMore?: boolean | undefined;
-    /** Present and true only on a search ordered by distance (`sortBy` `distance`, or a `$near` with no query), by a field (`sortBy` naming a field), or a search with filters and no query, that reached its fixed per-request limits before it could confirm the page. The results are still in exact order, but matches that belong earlier may exist that were not returned: add filters (or narrow the radius). For such a search, `totalResults` is a lower bound. */
+    /** Present and `true` when results may be missing. One cause is that you have more memberships than one request reads; `incompleteReasons` then says `memberships_limited`. Another is that a search ordered by distance (`sortBy` `distance`, or a `$near` with no query), by a field (`sortBy` naming a field), or a search with filters and no query, reached its fixed per-request limits before it could confirm the page. In that case the results are still in exact order, but matches that belong earlier may exist that were not returned: add filters (or narrow the radius). `totalResults` is then a lower bound. Any search with filters can also carry it, when some possible results could not be checked against the filters; those are left out. */
     incompleteResults?: boolean | undefined;
+    /** Why results may be missing. `memberships_limited`: you have more memberships than one request reads, so results you can read only through the others are left out. Absent when that is not a cause. */
+    incompleteReasons?: (string[] | null) | undefined;
     resolvedNear?: Vectros.ResolvedNear | undefined;
 }

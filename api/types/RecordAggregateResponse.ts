@@ -17,4 +17,8 @@ export interface RecordAggregateResponse {
     groups?: (Vectros.RecordAggregateGroups | null) | undefined;
     /** Pass this back as `startFrom`, with the rest of the request unchanged, to continue an incomplete call. Null when `complete` is true. The cursor is opaque: echo it back unchanged. */
     nextCursor?: (string | null) | undefined;
+    /** True when records you can read may be missing from the figures. `incompleteReasons` says why. Absent otherwise. `complete` still says only whether this pass reached the end. */
+    incompleteResults?: (boolean | null) | undefined;
+    /** Why records may be missing. `memberships_limited`: you have more memberships than one request reads, so records you can read only through the others are left out. */
+    incompleteReasons?: (string[] | null) | undefined;
 }

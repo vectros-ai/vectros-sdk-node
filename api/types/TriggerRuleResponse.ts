@@ -3,7 +3,7 @@
 import type * as Vectros from "../index.js";
 
 /**
- * A declared trigger rule. A record write on the named schema runs the referenced script asynchronously under this rule's own grant.
+ * A declared trigger rule. A record write on the named schema, or the rule's schedule, runs the referenced script asynchronously under this rule's own grant.
  */
 export interface TriggerRuleResponse {
     /** Unique identifier for this trigger rule (deterministically derived from tenant, context, and name — opaque, do not assume any particular format). */
@@ -11,6 +11,13 @@ export interface TriggerRuleResponse {
     /** The trigger's referenceable name. */
     name?: string | undefined;
     firingSource?: Vectros.FiringSourceRequest | undefined;
+    schedule?: Vectros.ScheduleRequest | undefined;
+    /** Whether a rule with a `schedule` is paused, by you or by the platform (see `pausedReason`). Absent when a record change fires the rule. */
+    paused?: boolean | undefined;
+    /** Why the platform paused this rule: the `category`, as in `GET /v1/trigger-failures`, of the last of 100 refused runs in a row. Fix the cause, then send `paused: false`. Absent when the rule is not paused, or when you paused it. */
+    pausedReason?: string | undefined;
+    /** The next time in the rule's `schedule`, as an ISO-8601 UTC timestamp. The run starts at or shortly after it. Absent while the rule is paused and when a record change fires it. */
+    nextRunAt?: string | undefined;
     scriptRef?: Vectros.ScriptRefRequest | undefined;
     /** Role composition granted to this trigger's principal, or null when the grant is inline (see 'scopes'). */
     roleIds?: string[] | undefined;

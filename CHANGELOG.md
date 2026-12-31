@@ -1,13 +1,310 @@
-# Changelog — Vectros API & SDKs
+# Changelog: Vectros API & SDKs
 
-The Vectros API and its official SDKs — **TypeScript** (`@vectros-ai/sdk`),
-**Python** (`vectros`), and **Java** (`ai.vectros:vectros-sdk`) — share one version
+The Vectros API and its official SDKs, **TypeScript** (`@vectros-ai/sdk`),
+**Python** (`vectros`), and **Java** (`ai.vectros:vectros-sdk`), share one version
 line and this changelog. The SDKs are generated from the OpenAPI surface, so a
 release moves the API and all three SDKs together. This file is the canonical
 source (maintained alongside `sdk-version.txt`); the publish pipeline copies it
 into each SDK package + mirror **and the `vectros-api-spec` repo**.
 
 This project adheres to [Semantic Versioning](https://semver.org).
+
+## 1.1.0 — 2026-12-30
+
+### Added
+
+- **Documents: text from scans and images (`ocr`).** A scanned PDF, or a JPEG, PNG or TIFF image, that you upload to a new
+  searchable document is now read with OCR, and its text becomes searchable. A document that is only stored (`indexMode` `NONE`)
+  is read only when you set `ocr` to `on`; you can then get its text, but not search it. In a PDF that has text on some pages,
+  only the scanned pages are read; pages with their own text are extracted as before, without an OCR charge. Each page read is
+  charged 0.5 credits, blank pages included; a page that could not be read is not charged. Set `ocr` to `on` or `off` on
+  `POST /v1/documents/upload`, or as the default of a document type. With `storeText: false`, and for public media, files are
+  not read with OCR. Documents created before 1.1.0 stay `off`, also when you upload to them again; to have such a file read,
+  upload it as a new document. The data model reference lists the limits. OCR reads printed text in almost 40 languages, and
+  handwriting in English only. Pages that are read are charged even when the language is not supported, so set `ocr` to `off`
+  for such files. Documents report `ocr`, `textSource`, `ocrConfidence` and `ocrLowConfidenceWordRatio`. On documents whose
+  `ocr` is `on`, the `filters` of `POST /v1/search` can use `textSource` and `ocrConfidence`, for example
+  `{"ocrConfidence": {"$lt": 0.8}}`. The results that `POST /v1/rag` reports, and the `document_context` event of
+  `POST /v1/documents/{id}/ask`, carry `textSource` and `ocrConfidence`. `extraction.outcome` has three new values:
+  `NO_TEXT_AFTER_OCR`, `OCR_FAILED` and `OCR_NOT_FUNDED`.
+- **`indexCoverage` shows when search covers only part of a file's text.** Search results, RAG `search_results` entries and
+  document reads carry `FULL` or `PARTIAL`; a `PARTIAL` document usually has `indexCoverageReason` saying why. Scanned pages
+  that were not read do not make a document `PARTIAL`: see `ocr` and `extraction.outcome`. Values may be added; treat a value
+  you do not know as `PARTIAL`.
+- **Conditional set: `POST /v1/records/{id}/set-if` (`setRecordIf`), and `vectros.records.setIf` in scripts.** Sets fields of a
+  record only if every condition in `where` holds at that moment, for example to claim a job so that only one worker gets it. It
+  needs the scopes to update and to read the record. A searchable or filterable field can be set only on a record that is not in
+  the search index (`indexMode` `NONE`). Charged as a record update. If the
+  outcome cannot be confirmed, the answer is `500` `SET_IF_OUTCOME_UNKNOWN`: read the record before you try again with a new
+  `Idempotency-Key`. Agents get it as the `vectros_records_set_if` tool.
+- **Conditional delete: `POST /v1/records/{id}/delete-if` (`deleteRecordIf`), and `vectros.records.deleteIf` in scripts.**
+  Deletes a record only if every condition in `where` holds at that moment, for example to discard a draft only while it is
+  still a draft. It needs the scopes to delete and to read the record. Charged as a record delete. If the outcome
+  cannot be confirmed, the answer is `500` `DELETE_IF_OUTCOME_UNKNOWN`: read the record before you try again with a new
+  `Idempotency-Key`. Agents get it as the `vectros_records_delete_if` tool.
+- **`vectros.records.check` in scripts.** Saves the script's writes only if a record it does not write still meets the conditions in
+  `where`, for example that a parent has not moved since the script read it. Each check costs 0.01 credit, plus 0.0005 credit for each started KB
+  of the stored record above 4 KB (rounded down to a whole milli-credit), and does not use the read allowance; it is in `credits.breakdown.records`. A run whose condition does not
+  hold fails with the new category `CHECK_CONDITION_NOT_MET`.
+- **`retryable: true` on `vectros.records.setIf` and `vectros.records.check`.** A condition that does not hold then fails the run with
+  `CONCURRENT_MODIFICATION`, which a trigger rule runs again. The default stays final.
+- **Errors of `vectros.http.request` have `status`, `errorCode` and `retryable`**, so a script can decide what to do without
+  reading the message.
+- Script destinations can sign in with a signed JWT (`oauth2_private_key_jwt`), using a private key stored as a `signing_key`
+  secret. Both OAuth 2.0 kinds can send an `audience` in the token request (`tokenAudience`).
+- A script destination can name the Vectros API (`api.vectros.ai`), so a script in one app context can call another app context
+  with a key of that context.
+- **`cause` in `GET /v1/trigger-failures`, the `trigger.failed` webhook and the `409` of `POST /v1/scripts/execute`.** It tells
+  a write conflict from the script's own `vectros.retry`. In the failure list and the webhook it also names why an outbound
+  call was refused.
+- **Start a failed trigger run again.** `POST /v1/trigger-failures/{id}/rerun` runs a failed `CREATE` rule again on the record as
+  it is now, once its cause is fixed. It needs `triggers:u` and permissions that cover the rule's
+  own. A start is tried once and costs 0.06 credits, plus the run.
+- **Trigger rules can run on a schedule.** `POST /v1/triggers` accepts `schedule` (`cron` and `timezone`) instead of
+  `firingSource`: send exactly one of the two. Such a rule also needs `principalId` and an empty `fields` list, and its runs
+  must be at least 5 minutes apart. The script receives `input.event` (`"SCHEDULE"`), `input.scheduledTime` and
+  `input.timezone`. `paused` stops such a rule without deleting it, and responses show `nextRunAt` while it is not paused. An app
+  context can have 50 such rules, and each environment (live or test) 200; paused rules count. After an outage a rule runs once, for the latest time missed in the last 24 hours. The platform pauses a scheduled rule after 100
+  runs in a row are refused because its script, service user or permissions can no longer be used; `pausedReason` says why. In
+  `GET /v1/trigger-failures`, a failed run of such a rule has `scheduledTime`, the time it was for, and no `schemaId`, `event`
+  or `recordId`.
+- **Migrations: run one of your scripts over the records a type already has.** `POST /v1/migrations` starts one: the platform
+  walks the schema's records in the background and hands them to the script in batches of 1 to 25 as `input.records`. Everything
+  a batch writes is saved together or not at all, and a change is never saved or charged twice by a retry or a resume. A dry run
+  saves nothing, but running the script is charged. It runs over 100 records unless you set `dryRunRecords`.
+  One migration can run per type in an app context, and two at a time in each environment.
+  `POST /v1/migrations/{id}/stop` and `/resume` stop one and go on from the same place; `GET /v1/migrations/{id}` has the status
+  and counts, and `/failures` lists the records the script could not finish with. An `Idempotency-Key` on the start makes a
+  retry safe. New scopes: `migrations:c`, `migrations:r` and `migrations:u`. In the SDKs: `client.migrations`. A script version
+  cannot be deleted while a migration runs it (`409`).
+- **`actingVia.kind` can be `migration-run`** in the version history, for a change a migration made.
+- **A `writePolicy` entry can admit a script version on the `migration` path**, for any migration that runs that version.
+- **Agents can run Python in a code sandbox.** An agent that lists the new tools `vectros_code_run`, `vectros_code_task`,
+  `vectros_code_stage` and `vectros_code_read` can run code in the run's own sandbox, which has no network access, over data copied
+  from the tools the agent reads with. It costs 1 credit per 100 seconds that the sandbox exists, for at most 10 minutes a run.
+- **Agents: `providerAlias` runs an agent on your own model provider.** Set it on `POST /v1/agents` or `PUT /v1/agents/{id}`, with `model` as the provider's own model id. Every model call of a run then goes to that provider with your key, carrying the run's conversation so far, tool results included. An owner must first sign version 3 or later of the provider waiver and, for an account that holds a Business Associate Agreement with Vectros, attest on the provider configuration. Such an agent cannot have a `budget` or use `rag_ask`.
+- **Version 3 of the bring-your-own model provider waiver is published.** It also covers agent runs, which need it. Earlier versions stay in force for chat, RAG and document-ask calls for tenants that signed them.
+- **New model: Claude Sonnet 5.6** (`claude-sonnet-5-6`), on Starter and up, at the same rates as Claude Sonnet 5.5. It ignores
+  `temperature`, refuses a conversation that ends with an `assistant` message (`400`), and can also run agents.
+- **Hosted MCP connectors: recent sign-in outcomes.** `GET /v1/connectors/{connectorId}/sign-ins` returns when a sign-in through a connector was last sent to the identity provider, came back and completed, and when each kind of problem last happened, over the past 30 days. It takes a root API key or the provisioning capability, and names no member.
+- **Browser keys that require a signed token: `tokenMode`.** Issue a browser key with `tokenMode: "required"` on
+  `POST /v1/admin/public-keys` and it returns a `tokenSecret`. Your server signs a short-lived JWT for each visitor, and every
+  request with that key must carry it in the `X-Vectros-Public-Token` header. This applies to that key alone: any other active
+  key of the app context that does not require tokens still reads the public views without one, so revoke those. A token can
+  narrow what a visitor reads, by record type and field value, and it sets the identifier used for the per-visitor rate limit.
+  Answers to these keys are never cached. Keys now return `tokenMode`, `off` or `required`. New error codes:
+  `PUBLIC_TOKEN_REQUIRED`, `PUBLIC_TOKEN_INVALID`, `PUBLIC_TOKEN_EXPIRED` and `PUBLIC_TOKEN_TYPE_NOT_ALLOWED` (`403`), and
+  `PUBLIC_TOKEN_FILTER_INVALID` (`400`).
+- Issuer registrations accept `authorizedParties`, the client ids allowed to request tokens. Self-signup with Google needs
+  `restrictedToDomain` or `authorizedParties`. With personal Microsoft accounts it needs `authorizedParties`. GitHub Actions and
+  gitlab.com cannot have self-signup.
+- **Erasure requests: `retainedRows`.** Choose before you erase: after the subject's identity is deleted, you can no longer send
+  a request to clear these items. `POST /v1/erasure-requests` takes `retainedRows`, for the items an erasure keeps because
+  another owner also owns them. `keep` (the default) leaves them unchanged. `clearAttribution` removes the subject as an owner;
+  the content and version history are kept. A cleared item has no owner in that dimension, so a credential whose `dataScope`
+  allows such items can then read it and, if its scope allows, change it. Clearing is an update, so it can run your update
+  triggers. It is charged at the usual write fee for an update, and a searchable record or document is also indexed again at the
+  usual indexing fee. An item whose only other owner is erased or being erased too is left unchanged. The result summary and the
+  deletion certificate report the counts. For accounts your users delete themselves, the account owner makes the same choice in
+  the developer portal.
+- **Erasure requests accept an `Idempotency-Key`: `POST /v1/erasure-requests` (`createErasureRequest`).** A request sent again
+  with the same key within 24 hours gets the first answer, with the same `requestId`, and starts no second erasure. The same key
+  with a different body is refused with `422` (`errorCode` `IDEMPOTENCY_KEY_REUSED`). A repeat sent while the first request is
+  still being processed is refused with `409` (`IDEMPOTENCY_IN_PROGRESS`).
+- Lists, counts of records, the batch read of records and searches have a new optional field `incompleteReasons`. Lists,
+  counts, the batch read and the `search_results` event of `/v1/rag` also have `incompleteResults`, which search already had.
+  `incompleteReasons` is `memberships_limited` when a person has more memberships than one request reads; a `403` or `404` for that
+  person carries it too. With `requireComplete: true`, a search or RAG call for that person is a `400` `MEMBERSHIPS_LIMITED`. On
+  search and RAG, `incompleteResults` can also have another cause: see *Changed*.
+- **`POST /v1/records/batch` has a new item code, `namespace_registration_unreadable`** (status `conflict`). Retrying does not help;
+  the data model reference says what to do.
+- **Usage report: new lines.** `GET /v1/usage` has a new `ocr` section (`pages`, `credits`, `creditsMilli`), and
+  `credits.breakdown` adds these lines, each also as an exact `Milli` value: `ocr`; `agentRuns` and `codeSandbox`;
+  `inferenceFees` (the platform fee of chat, RAG and document-ask calls); `principalBurst` and `principalUsage` (the opt-in
+  per-principal burst limit and usage tracking). The charges for agent runs, inference fees and the per-principal options were
+  already in `credits.used`; their prices do not change. For inference fees and the per-principal options, charges from before this
+  release are in `credits.used` only.
+
+### Changed
+
+- **Public views: `publishWhen` on a `number` field now takes effect.** Until now, records whose number was listed stayed
+  private. With `mode: record` they become public with this release, with `mode: projection` when they are next saved. That
+  field can no longer be changed with an increment, also on a record of a variant.
+- **Erasing a person now charges for what it deletes.** Each record or document the erasure deletes, and the person's own user or
+  entity, is charged like any other delete. The same applies when an app user deletes their own account. Closing a whole account stays
+  free.
+- **When users delete their own account (`POST /v1/me/erasure`), their identity record is now deleted too**, unless they still
+  have access or data in another app context or are an owner of the account. Before users
+  delete their accounts, choose in the developer portal what happens to shared data and version history. Once the record is
+  deleted, no erasure request can change it.
+- **You can request an erasure when your account is over its monthly credit limit.** Before, `POST /v1/erasure-requests` was refused
+  with `402`.
+- **An erasure request also deletes the script errors about the records it deletes.** `POST /v1/erasure-requests` now removes
+  their entries on `GET /v1/trigger-failures` and `GET /v1/migrations/{id}/failures`, and the stored copies of their
+  `trigger.failed` webhook deliveries; one still waiting to be sent is not sent. Script errors from before this release are not
+  found by the request; they expire within 30 days. If a `DELETE` trigger fired by the erasure fails, its entry and its
+  `trigger.failed` event leave out the record and the error text.
+- **An erasure no longer withdraws exports of the whole account or of an app context.** They finish and stay available for their
+  normal 7 days, whatever is erased while they run. The same applies when you delete an app context. Such an export can still
+  hold the erased data, so delete your own copies when you no longer need them. An erasure still withdraws the erased person's
+  own exports.
+- **A backfill and its dry run are charged for the records they check:** 4 credits per 10,000 records, plus 1 for each range
+  lookup or lookup past the first 7 (see the pricing page for large records). This is on top of the charge for each record a
+  backfill changes. A dry run stops at your monthly credit limit too, and its `credits` include the check of the backfill it
+  prices.
+- **A backfill now starts about 90 seconds after the request.** Allow for this in a script that waits for one. The wait makes
+  sure that records saved in the meantime are covered too. A dry run still
+  starts at once.
+- **A backfill can be run again.** Name the work in `kinds` and every record is checked again, even when the schema owes
+  nothing.
+- **Search and RAG: a range filter with a text bound works in keyword search only.** A `SEMANTIC` search with one is refused with a
+  `400`. A `HYBRID` search answers from its keyword part, with `degraded: true`, at the price of a text search, or with a `400` if
+  you send `requireComplete: true`. A bound on a `date` or `instant` field is not a text bound when you send `typeName`. There, a
+  year, a month, an hour or a minute means its start in UTC: `{"$lte": "2024-01"}` ends at the start of January.
+- **Search and RAG: results are checked against the stored records and documents.** A result now shows the title and fields that the
+  record or document has at that moment. One that was just deleted, or changed so that it no longer matches your filters, is left out. If
+  its text has changed since it was indexed, the result can come without a passage until the new text is indexed. `incompleteResults: true`
+  can now appear on any search with filters, and on `POST /v1/rag`: some possible results could not be checked against the filters.
+  With `requireComplete: true`, such an answer is a `503`. If the stored records and documents cannot be read, the call is a `503`
+  too, with `Retry-After`. The search is not charged in either case.
+- **Public search: checked against the stored records.** A public search now checks each result against the record as it is
+  stored at that moment. A record that was just unpublished or deleted is left out, and it no longer takes up a place in the
+  page. If the stored records cannot be read, the search answers `503` and is not charged.
+  `incompleteResults: true` can now appear on any public search, including one in order of relevance: some matches may be
+  missing from the page. A flagged page with no results is not billed.
+- **Search: a new way to get the next page.** On `POST /v1/search` and `GET /v1/public/search`, get the next page by adding the
+  number of results you received, not `limit`, to `offset` (at most 200). Stop when `hasMore` is `false` or a page has no
+  results.
+- **Searches over large inline payloads can use reads.** A search now reads the inline payloads of its possible results. The
+  first 1 MB is included (2 MB for a public search). Each further started 1 MB counts as two reads and, for direct and public
+  searches, as one request in the per-minute limit. The text of documents never counts. A search that `requireComplete`
+  refuses still counts these requests in the per-minute limit, but uses no reads. If a search engine was down, it counts neither.
+- **Public search limits now depend on your plan.** Each tenant can run up to this many public searches at the same time: Free 5,
+  Starter 10, Pro 20, Scale 30, Enterprise 40. Until now it was 20 for every tenant.
+- **A run that goes over its limits for outbound calls ends as `RESOURCE_LIMIT_EXCEEDED`**, when the script does not catch the
+  error. A trigger no longer runs it again, and it is charged like other runs. `POST /v1/scripts/execute` answers `400`; it was
+  `429`.
+- **An `http` call to a host name that cannot be found now fails with `502` instead of `400`.** Every failed connection now
+  answers the same way.
+- **A refusal by a destination's token endpoint ends the run as `SCRIPT_ERROR` with the reason**, when the script does not catch
+  the error. It was `INTERNAL_ERROR`. It is charged like other runs, and a trigger no longer runs it again by itself, also when
+  the token endpoint is down for a short time: call `vectros.retry` for that. `POST /v1/scripts/execute` answers `400`; it was
+  `500`.
+- **A script whose `requireComplete` search is refused now says why.** If the search matched too much or could not check every
+  item, the run ends as `SCRIPT_ERROR` with the search's message. If a limit cut the search short, it ends as `RATE_LIMITED`,
+  and a trigger tries it again. Before, both ended as `INTERNAL_ERROR`. If the cause is on our side, it still ends as
+  `INTERNAL_ERROR`.
+- **Records: an increment is charged on the record's size after the change.** It was charged on the size before it, so an
+  increment that moved a record across the size surcharge could be charged slightly too little or too much.
+- **A script that deletes an item something else deletes at the same moment is now refused.** The run ends with `409`
+  `CONCURRENT_MODIFICATION` and saves nothing; a trigger runs again.
+- **The arrival of an uploaded file now raises the document's version**, so an update with an `expectedVersion` read before it
+  gets a `409` `VERSION_CONFLICT`. Read the document again and retry with its current version.
+- **A document's `lastModified` now also moves** when its image is attached, detached, held or shown, and when its file arrives.
+- **A deleted document now always leaves a deletion marker.** This includes a document without a type, or of a type without
+  history. The marker holds ids, owners and the time, never content, and follows your retention setting. In a script, deleting
+  such a document now counts as at least 2 toward the script's limit of 100, so one script can delete about 48 of them
+  instead of about 97. Deleting a whole app context or account leaves none.
+- **Documents: search filters on `textSource`, `ocrConfidence` and `ocrLowConfidenceWordRatio` no longer match your own payload
+  values.** If a document's payload has an undeclared key with one of these names, its value is still stored, but search no longer
+  indexes it as a filter. To filter on it, rename the key.
+- **Documents: when new text cannot be stored, the update now fails with a `503`, nothing changes, and you can send it again.** Until
+  now it could answer `200` without storing the text. In a script or a trigger, the whole run fails and writes nothing;
+  `POST /v1/scripts/execute` answers `500` `INTERNAL_ERROR`, and you can send it again.
+- **With `storeText: false`, a file's extracted text is now also deleted when it is too long to be indexed, or when the document is archived before it was indexed.** `getDocumentText` then answers `404`. The original file stays, and restoring an archived document reads its text again.
+- **Token exchange: an invitation is accepted only where the person has an access profile.** An exchange with an `invite_token`,
+  through a registration of an app context in which the invited person has no access profile, is refused with `403` and the
+  invitation stays open. Before, that exchange was refused too, but it accepted the invitation. To migrate: create the access profile before the person's first sign-in, or send the exchange through a
+  registration of the invitation's own app context. If you create the profile after a refused sign-in, send the `invite_token`
+  again.
+- **Token exchange: when a live and a test registration of your account both match a token, the live one is used.** A sign-in
+  through a hosted MCP connector uses the registration of the connector's own environment. A user who exists only in your test
+  environment is a first-time user in live: the answer is `403`, unless an invitation or a self-signup policy of the live
+  registration applies. To keep the environments apart, use a distinct `audience` for each. While the live registration is
+  suspended, a test registration that matches the same token is not used in its place: the exchange answers **403**. A sign-in
+  through a hosted MCP connector of the test environment is not affected.
+- A person can have at most 1,000 membership records in one namespace, and at most 20 for the same value, such as `team:eng`.
+  A record past a limit is refused with a `409` `MEMBERSHIP_LIMIT_REACHED`. Records that are already there stay.
+- Lookups by the field that names a membership's person: a membership that is given another person or another namespace value
+  now stands at the time of that change, not at its creation time, in the default order. `createdAt` does not change.
+  Memberships changed before this release keep their place.
+- **Access profiles: `roleId` and `roleIds` can be sent together when both name the same one role**, so a profile you read can be
+  sent back as it is.
+- **A role that exceeds your own scope is now always refused with `403`** (before, it could be a `400`). This applies to trigger rules, access profiles,
+  invitations and scoped API keys that use such a role. The answer does not show what the role contains.
+- **A delete checks your permission again if the resource changes while it runs.** This applies to `DELETE` on records,
+  documents, entities, folders, schemas, scripts and trigger rules. If you may no longer delete it, nothing is deleted: the
+  answer is `404` if you can no longer reach it, or `403` if a write policy or another rule refuses the delete. A resource that
+  keeps changing always answers `409`: nothing was deleted, so retry the request.
+- **Version history: keep paging until `nextCursor` is null.** With a credential that is not shown every entry, a page can now hold
+  fewer entries than usual, or none, while `nextCursor` is set.
+- **`GET /v1/users` and `POST /v1/users/lookup` by a schema field: keep paging until `nextCursor` is null.** With a credential confined to one app context, a
+  page can now hold fewer users than `limit`, or none, while `nextCursor` is set.
+- **A republish of public copies can also write a published record itself, once and free of charge.** Lists and lookups then
+  return the view's `fields` for a record whose payload is in secondary storage (`payloadExternalized` is true). The write
+  raises `version` by one. A `PUT` that omits a field added this way needs `allowClear: true`.
+- **A published record is not public while its public fields are too large** for its public copy (at most 256 KB) or for the
+  record's primary storage. A republish counts it in `oversize`. A record that is not published can be saved with such
+  fields; the save that publishes it is refused.
+- **A republish also starts when a variant (`basedOn`) gains or loses one of the public view's `fields`.** Each copy it
+  changes is billed as a record write, as before.
+- **Public media accepts larger images:** up to 65 megapixels (was 40) and 25 MiB (was 10 MiB). The new file size limit also
+  applies to a type that sets no `maxBytes`; to keep the old one, set `maxBytes` to 10485760. The price per MB is unchanged.
+  A JPEG with more than 30 progressive scans is refused as `UNDECODABLE`.
+- **`GET /v1/admin/export/{id}` answers only for exports started with `POST /v1/admin/export`.** For a person's own export it
+  answers `404`, and a `409 EXPORT_ALREADY_RUNNING` caused by one has no `exportJobId`.
+- **An export whose only gap is a file that was never uploaded, or an image that was rejected, is now `complete: true`.** The
+  file is still listed in the manifest.
+- **In agent runs, `list_schemas` returns a short index of your types;** with `params.recordType` it returns the full definition of one
+  type. Before, the answer could be refused with a `413` in an app context with many types.
+- **Agent runs: a tool call in progress may now finish, for up to about 45 seconds, also when the run reaches its time limit or its
+  client disconnects.** The call and that time are billed. Allow for it in a client that waits for a run.
+- **Agent runs: more runs whose prompt is too long for the model now end with `CONTEXT_WINDOW_EXCEEDED`.** They ended with
+  `MODEL_ERROR` before.
+- **An agent run that a fault on our side ends before it did any work is not charged.**
+- **A model your plan does not include** is still refused with `402`, and the message now names the plans that have it.
+- Where read-access logging is on, an update of a record, document, user or entity is now recorded as a `read` when its answer
+  shows a sensitive value unmasked. This includes `?upsert=true` calls that change the resource, and updates made by
+  scripts, triggers and migrations. Each entry costs the same as any logged read: 4 credits per 1,000. An update made with a
+  credential that can't read sensitive fields gets a masked answer and adds no entry.
+- `revealedSensitive` in the read-access log now states what the answer showed for users, entities and version history too. The
+  history of a deleted user always says `false`.
+- **Read-access log: `destinationAlias` and `destinationHost` are also set for agent runs.** A read made by a tool of a run on your own model provider names that provider's alias and host.
+- **`document.indexed` is not sent for a title edit when the file's text cannot be read again;** the document keeps its place in
+  search.
+- **A `403` or `413` that the edge firewall answers with JSON now has `errorCode`** (`FORBIDDEN`, `PAYLOAD_TOO_LARGE`). The value was
+  sent only in the field `code`, which stays.
+- **A request body over its size limit is now refused with `errorCode` `PAYLOAD_TOO_LARGE` on every route except the token exchange**,
+  which keeps its OAuth error. Some of these `413` answers had only a message.
+- **JavaScript in a browser can now read the `Idempotent-Replayed` response header.**
+- Corrected: an `all_or_nothing` batch holds up to 48 records that each carry an `externalId`. The documentation said 49; the
+  limit itself has not changed.
+
+### Fixed
+
+- **A backfill of a schema based on another one no longer fails when many records of the base schema come first.** It ended
+  `FAILED` before it reached the schema's own records.
+- The documentation now gives the right number for deletes in a script: at least 3 for a record or document (2 without
+  history), 6 for a folder. The limit has not changed.
+- **Folders: when two requests delete the same folder at once, both now answer `204`.** The later one answered `404`, unlike for
+  every other resource.
+- **Records: an increment whose outcome is unknown now always says so.** Some of these errors were a plain `500`. They
+  now carry the `errorCode` `INCREMENT_OUTCOME_UNKNOWN`: read the record before you increment it again. Repeating the request with the same
+  `Idempotency-Key` returns this same answer for 24 hours, so use a new key to add again.
+- **Trigger failures: `durationMs` is absent when the script never started.**
+- **Search: `hasMore`.** In a search ordered by relevance, `hasMore` no longer stays true on empty pages. False means that
+  paging returns nothing more, not that nothing else matches: to find more, narrow the search with `filters`.
+- **Search and RAG: semantic matches.** `SEMANTIC` and `HYBRID` searches now read past the first 100 semantic matches.
+- **Search and RAG: date windows.** In `SEMANTIC` and `HYBRID` mode, `createdAfter` and `createdBefore` now apply before the
+  closest matches are chosen, so matches inside the window are no longer crowded out by closer ones outside it. Most existing
+  content is updated by a re-index on our side; you do not need to do anything. Content that the re-index skips, such as
+  documents whose text is no longer stored, works as before.
+- **Filters now also find records and documents with large content** when the field was made filterable after they were saved.
+  This takes effect once an item is indexed again.
+- **Version history no longer ends early when its entries are large.** The list could stop with `nextCursor: null` before the last
+  entry.
+- **Public media: CMYK JPEG images without a color profile are no longer published too pale.** Upload an affected image again to
+  correct it.
 
 ## 1.0.0 — 2026-12-24
 
@@ -2369,8 +2666,8 @@ called out individually below with its own migration guidance.
 
 ### Pricing
 
-- **Read-access-log storage is now billed at 5 credits per 100 MB per month**, the DynamoDB-resident
-  rate every other structured surface uses. The usage report previously forecast this line at a rate
+- **Read-access-log storage is now billed at 5 credits per 100 MB per month**, the rate every other
+  structured surface uses. The usage report previously forecast this line at a rate
   the platform did not charge; the forecast and the charge now derive from one table. Read-access
   logging remains opt-in and off by default, so this affects only accounts that turned it on. The
   per-read write count (`readAccessRows`) is still reported and still unpriced.

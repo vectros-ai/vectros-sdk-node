@@ -12,6 +12,10 @@ export interface DocumentContextEvent {
     title?: string | undefined;
     /** The size of the extracted document text, in bytes. */
     textBytes: number;
+    /** Where the document's text came from: `EXTRACTED` (the file's own text), `OCR` (read from scanned pages or an image), `MIXED` (both) or `INLINE` (sent in the request). */
+    textSource?: string | undefined;
+    /** The mean confidence, from 0 to 1, of the words OCR read in the document. Null when OCR read no words. */
+    ocrConfidence?: number | undefined;
     /** The model alias used to answer this request. */
     model: string;
 }

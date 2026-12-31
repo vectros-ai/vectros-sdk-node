@@ -22,9 +22,9 @@ export interface SchemaResponse {
     lookupFields?: Vectros.LookupDef[] | undefined;
     /** UI rendering hints keyed by field id. */
     renderHints?: Record<string, Vectros.RenderHintDef> | undefined;
-    /** Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record leaves only its tombstone, with no `deleteVersionId`, and deleting a document leaves neither. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. */
+    /** Feature flags for this schema. `auditHistory` (default true) controls whether a version entry is written for each change to this type's records and documents. When it is false, none is written: deleting or expiring a record or a document leaves only its tombstone, with no `deleteVersionId`. History written while it was true is kept. A record's history is no longer served (`GET /v1/records/{id}/versions` answers 409); a document's still is (`GET /v1/documents/{id}/versions`). It never changes the record or document data itself. `readAccessLog` (default false) controls accounting-of-disclosures logging for reads of this type's records. `ttlEligible` (default false) lets records of this type carry `expiresAt`. `triggersEnabled` (default false) lets trigger rules fire on this type. `strict` (default false) refuses a payload key the schema does not declare. `validateReferences` (default true) checks on each write that the target of a `reference` field exists. */
     capabilities?: Record<string, boolean> | undefined;
-    /** Payload storage profile: STANDARD (externalize large payloads to S3), LOW_LATENCY (always store inline), or LARGE_PAYLOAD (always externalize). Defaults to STANDARD. */
+    /** Payload storage profile: STANDARD (large payloads are kept in secondary storage), LOW_LATENCY (always stored inline), or LARGE_PAYLOAD (always kept in secondary storage, whatever the size). Defaults to STANDARD. */
     storageProfile?: string | undefined;
     /** This type's own index-time stemming (`en` or `none`), or null when it inherits the account's setting (then `en`). */
     stemming?: (string | null) | undefined;
@@ -37,12 +37,14 @@ export interface SchemaResponse {
     fileProfile?: string | undefined;
     /** For a public-media type: the media kinds it accepts, as declared (absent means `["image"]`). */
     mediaKinds?: string[] | undefined;
-    /** For a public-media type: the largest file, in bytes, as declared (absent means 10485760, 10 MiB). */
+    /** For a public-media type: the largest file, in bytes, as declared (absent means 26214400, 25 MiB). */
     maxBytes?: number | undefined;
     /** For a public-media type: the file types it accepts, as declared (absent means `image/jpeg`, `image/png`, `image/webp` and `image/gif`). */
     contentTypes?: string[] | undefined;
     /** Default search-index mode for this type's records: HYBRID, SEMANTIC, TEXT, or NONE (store-only, not searchable). */
     indexMode?: string | undefined;
+    /** The default `ocr` for documents of this type that are uploaded without one. Absent when the type sets none. */
+    ocr?: string | undefined;
     /** Which typed surfaces may bind this schema: `record`, `document`, `user`, or `entity` — identity entities in ANY namespace (`org`, `client`, or one you registered) bind under the single `entity` surface. Always present (it is required at write time). */
     allowedSurfaces?: string[] | undefined;
     /** Whether this schema is active. */

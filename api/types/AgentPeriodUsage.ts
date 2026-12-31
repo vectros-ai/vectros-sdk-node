@@ -10,7 +10,7 @@ export interface AgentPeriodUsage {
     periodStart?: string | undefined;
     /** When the next period starts and the cap resets (ISO-8601, at UTC-05:00). */
     resetsAt?: string | undefined;
-    /** The cap in force for the period, in US cents: the agent's NEWEST version's, whichever version this response describes. Absent when the period is counted but not capped (the month without a monthly cap). */
+    /** The cap in force for the period, in US cents: that of the agent's newest version that runs on a platform model, whichever version this response describes. Absent when the period is counted but not capped (the month without a monthly cap). */
     maxInferenceCents?: number | undefined;
     /** What the runs started in the period that have ended spent on model calls, in thousandths of a US cent. */
     spentCentsMilli?: number | undefined;

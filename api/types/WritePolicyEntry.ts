@@ -8,7 +8,7 @@ export interface WritePolicyEntry {
     script: string;
     /** The `seal` of the admitted script version, as `GET /v1/scripts` and `GET /v1/scripts/{id}` return it. */
     sha256: string;
-    /** How the script may be running when it writes: `execute` (a direct run), `trigger` (a trigger rule named in `ruleIds`) or `tool` (an agent named in `agentIds`). Defaults to `["execute"]`. */
+    /** How the script may be running when it writes: `execute` (a direct run), `trigger` (a trigger rule named in `ruleIds`), `tool` (an agent named in `agentIds`) or `migration` (any migration that runs this script version). Defaults to `["execute"]`. */
     paths?: string[] | undefined;
     /** With the `trigger` path, the ids of the trigger rules admitted. A rule not listed is not admitted, even when it runs the same script version. */
     ruleIds?: string[] | undefined;

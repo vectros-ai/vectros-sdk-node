@@ -6,7 +6,7 @@
 export interface RagSearchResult {
     /** The stable identifier of the matched result (a document or a record). */
     documentId: string;
-    /** The externalId you supplied for the source item at ingestion, if any. Null when the item was ingested without one, or when its search entry does not hold it yet; updating or reindexing the item adds it. */
+    /** The `externalId` you supplied for the source item, if any. Null when the item has none. */
     externalId?: string | undefined;
     /** Higher is more relevant, but the SCALE depends on the search `mode`. In HYBRID mode this is a Reciprocal Rank Fusion (RRF) value: 1/(60+rank) per leg the result appears in, summed across legs — small and tightly clustered (a hit ranked top on one leg scores ~0.016; ranked top on both, ~0.033), not a 0-1 confidence. In SEMANTIC mode it is roughly a 0-1 cosine similarity. In TEXT mode it is derived from the result's rank, the same value as `textScore`. Never compare scores across modes. */
     score: number;
@@ -14,7 +14,7 @@ export interface RagSearchResult {
     textScore?: number | undefined;
     /** The cosine-similarity score from semantic (vector) search, from 0 to 1. 0 (not null) when this match came from keyword search only. */
     semanticScore?: number | undefined;
-    /** The specific chunk of text that matched the query — the narrowest snippet, useful for citation. */
+    /** The specific chunk of text that matched the query — the narrowest snippet, useful for citation. It, `contextText` and `snippet` can be null when the text of the record or document has changed since it was indexed, until the new text is indexed. */
     chunkText?: string | undefined;
     /** The wider surrounding passage supplied to the model as context — broader than `chunkText` to better ground the answer. */
     contextText?: string | undefined;
@@ -24,8 +24,14 @@ export interface RagSearchResult {
     sourceType?: string | undefined;
     /** The name of the schema type the matched item is bound to: the record type of a record, or the schema type of a document that has a schema. Null for a document ingested without a schema. */
     typeName?: string | undefined;
+    /** Where a document's text came from: `EXTRACTED` (the file's own text), `OCR` (read from scanned pages or an image) or `MIXED` (both). Null for a record, for a document that was sent as text, and for a document whose `ocr` is `off`. */
+    textSource?: string | undefined;
+    /** The mean confidence, from 0 to 1, of the words OCR read in the document. Null for a record, and when OCR read no words. */
+    ocrConfidence?: number | undefined;
     /** Metadata you supplied on the source document, such as its title, folder id, or custom tags. */
     metadata?: Record<string, unknown> | undefined;
     /** The result's creation timestamp, as an ISO-8601 UTC timestamp. */
     createdAt?: string | undefined;
+    /** How much of this item's text search covers. `FULL`: all the text that was read from the file. A file that yielded no text is also `FULL`, and so is a PDF whose scanned pages were not read: see the document's `ocr` and `extraction`. `PARTIAL`: not all of it; the rest is not found by search (`indexCoverageReason` on the document, when present, says why). Values may be added; treat a value you do not know as `PARTIAL`. */
+    indexCoverage?: string | undefined;
 }

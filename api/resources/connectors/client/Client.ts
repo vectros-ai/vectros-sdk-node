@@ -736,6 +736,88 @@ export class ConnectorsClient {
     }
 
     /**
+     * Returns when a sign-in through this connector was last sent to the identity provider, came back and completed, and when each kind of problem last happened, over the past 30 days. Use it to find out why members cannot sign in. It names no member. A time is recorded at most once a minute. Requires a root API key or the provisioning capability. A credential confined to one app context sees only that context's connector; any other reads as not found.
+     *
+     * @param {Vectros.GetConnectorSignInsRequest} request
+     * @param {ConnectorsClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link Vectros.PaymentRequiredError}
+     * @throws {@link Vectros.ForbiddenError}
+     * @throws {@link Vectros.NotFoundError}
+     * @throws {@link Vectros.ServiceUnavailableError}
+     * @throws {@link errors.VectrosError}
+     * @throws {@link errors.VectrosTimeoutError}
+     *
+     * @example
+     *     await client.connectors.getConnectorSignIns({
+     *         connectorId: "con_k5vxi3d2rmw7q4ztb6hnc2ljoy5pa3fe"
+     *     })
+     */
+    public getConnectorSignIns(
+        request: Vectros.GetConnectorSignInsRequest,
+        requestOptions?: ConnectorsClient.RequestOptions,
+    ): core.HttpResponsePromise<Vectros.ConnectorSignInsResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__getConnectorSignIns(request, requestOptions));
+    }
+
+    private async __getConnectorSignIns(
+        request: Vectros.GetConnectorSignInsRequest,
+        requestOptions?: ConnectorsClient.RequestOptions,
+    ): Promise<core.WithRawResponse<Vectros.ConnectorSignInsResponse>> {
+        const { connectorId } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)),
+                `v1/connectors/${core.url.encodePathParam(connectorId, errors.VectrosError)}/sign-ins`,
+            ),
+            method: "GET",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body as Vectros.ConnectorSignInsResponse, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 402:
+                    throw new Vectros.PaymentRequiredError(_response.error.body as unknown, _response.rawResponse);
+                case 403:
+                    throw new Vectros.ForbiddenError(_response.error.body as unknown, _response.rawResponse);
+                case 404:
+                    throw new Vectros.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                case 503:
+                    throw new Vectros.ServiceUnavailableError(_response.error.body as unknown, _response.rawResponse);
+                default:
+                    throw new errors.VectrosError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(
+            _response.error,
+            _response.rawResponse,
+            "GET",
+            "/v1/connectors/{connectorId}/sign-ins",
+        );
+    }
+
+    /**
      * Sets the client secret of the connector's OAuth client at your identity provider, for a connector whose `idp.clientType` is `confidential`. Vectros stores it encrypted, uses it when it calls your identity provider to sign your users in and to keep or end their sessions, and never returns it through the API. Setting it again replaces it. Requires a root API key or the provisioning capability; on a connector that exposes tools that write data, a root API key.
      *
      * @param {Vectros.ConnectorIdpClientSecretRequest} request

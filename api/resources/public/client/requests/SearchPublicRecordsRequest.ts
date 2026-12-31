@@ -26,7 +26,7 @@ export interface SearchPublicRecordsRequest {
     q?: string;
     /** `text`, `semantic` or `hybrid`: one of the modes the type offers. Defaults to the first one it offers that the account allows. With `sortBy` it is `text`. */
     mode?: string;
-    /** How many results to skip, 0 to 200 (default 0). */
+    /** How many results to skip, 0 to 200 (default 0). For the next page, add the number of results you received to this value. */
     offset?: number;
     /** The page size, 1 to 40 (default 20). */
     limit?: number;
@@ -52,7 +52,7 @@ export interface SearchPublicRecordsRequest {
     "near.lat"?: string;
     /** The longitude of the place to search near, -180 to 180, written as a plain decimal with at most 6 decimal places (for example `-9.1393`; no exponent, no leading `+`, and not `-0`). Send with `near.lat` and `near.radius`. */
     "near.lon"?: string;
-    /** The search radius in whole metres, 1 to 200000. Send with `near.lat` and `near.lon`. */
+    /** The search radius in whole meters, 1 to 200000. Send with `near.lat` and `near.lon`. */
     "near.radius"?: number;
     /** `include` keeps the records with no location in a search near a place, beside those within the radius. Send with `near.lat`, `near.lon`, `near.radius` and a `q`; with no `q` it is refused. */
     unlocated?: Vectros.SearchPublicRecordsRequestUnlocated;

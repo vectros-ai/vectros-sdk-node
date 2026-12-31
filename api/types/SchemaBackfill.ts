@@ -14,11 +14,11 @@ export interface SchemaBackfill {
     webhooks?: boolean | undefined;
     /** `RUNNING`; `STOPPED_AT_LIMIT` (it reached your monthly credit limit, and continues when the next billing period starts, or sooner when you start the backfill again once there is room); `COMPLETE`; `STOPPED` (stopped with `DELETE`); `SUPERSEDED` (the schema changed while it ran; start a new backfill to apply the new settings); or `FAILED` (see `failureReason`). */
     status?: string | undefined;
-    /** Records read so far. */
+    /** Records checked so far. Each is charged (see Pricing). */
     examined?: number | undefined;
     /** Records changed so far (for a dry run: records a backfill would change). */
     changed?: number | undefined;
-    /** Records that already matched and were not changed or charged. */
+    /** Records that already matched and were not changed. Only their check is charged. */
     unchanged?: number | undefined;
     /** Records that could not be changed in full. They are counted by reason in `failures`, and a later backfill tries them again. */
     failed?: number | undefined;
@@ -28,7 +28,7 @@ export interface SchemaBackfill {
     conflicts?: Record<string, string>[] | undefined;
     /** Records whose indexing has been started but not yet confirmed. A record becomes searchable when its indexing is confirmed, not when it is counted in `changed`. */
     indexPending?: number | undefined;
-    /** Credits charged so far (for a dry run: the estimated charge for the whole backfill at current prices, based on your records as they were read). The charge for text over 2 KB is not included: it is charged separately, when the text is indexed. */
+    /** Credits charged so far, for checking records and for changing them (for a dry run: the estimated charge for the whole backfill at current prices, its check included, based on your records as they were read; the dry run itself costs one setup operation and the price of the records it checks). The charge for text over 2 KB is not included: it is charged separately, when the text is indexed. */
     credits?: number | undefined;
     /** Why the run ended `FAILED`. */
     failureReason?: string | undefined;

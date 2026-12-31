@@ -9,9 +9,9 @@
 export interface SchemaBackfillRequest {
     /** The id of the schema. */
     id: string;
-    /** `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation. The price leaves out the charge for text over 2 KB. Checking records is free today; a later release may charge for it. Default `false`. */
+    /** `true` to count the records a backfill would change and price it, without changing anything. It runs in the background like a backfill, and costs one setup operation and the price of the records it checks. The price leaves out the charge for text over 2 KB. Default `false`. */
     dryRun?: boolean;
-    /** Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. */
+    /** Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. A kind you name runs even when the schema does not owe it: every record is checked again, and only one that does not match is changed. */
     kinds?: SchemaBackfillRequest.Kinds.Item[];
     /** `true` to send a `record.indexed` webhook for each record the backfill indexes, to the subscriptions that receive that event. Each delivery attempt is charged at the usual webhook price. Default `false`: a backfill sends no webhooks, and fires no triggers. */
     webhooks?: boolean;
@@ -21,7 +21,7 @@ export namespace SchemaBackfillRequest {
     export type Kinds = Kinds.Item[];
 
     export namespace Kinds {
-        /** Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. */
+        /** Which work to do: `lookups` writes the entries of the lookups the records lack; `index` brings the records into line with the type's search mode and searchable fields. Default: every kind the schema owes. A kind you name runs even when the schema does not owe it: every record is checked again, and only one that does not match is changed. */
         export const Item = {
             Lookups: "lookups",
             Index: "index",
